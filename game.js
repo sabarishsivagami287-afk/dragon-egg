@@ -233,6 +233,7 @@
     powerUpTimer: 9.0,
     shieldTimer: 0,
     freezeTimer: 0,
+    screenShake: 0,
   };
 
   // Ambient stars, fireflies, particles, wisps, shell shards
@@ -825,6 +826,22 @@
 
       guardian.x = Math.max(48, Math.min(width - 48, guardian.x + guardian.vx * dt));
       guardian.y = Math.max(96, Math.min(height * 0.72, guardian.y + guardian.vy * dt));
+      state.screenShake = Math.max(0, state.screenShake - dt * 18);
+
+      // Silky sparkle trail following the Dragon Guardian
+      if (Math.hypot(guardian.vx, guardian.vy) > 45 && Math.random() < 0.48) {
+        particles.push({
+          x: guardian.x - guardian.facing * 18 + (Math.random() - 0.5) * 8,
+          y: guardian.y + (Math.random() - 0.5) * 10,
+          vx: -guardian.vx * 0.12 + (Math.random() - 0.5) * 18,
+          vy: -12 - Math.random() * 18,
+          life: 0.42,
+          maxLife: 0.42,
+          r: 1.8 + Math.random() * 2.2,
+          color: ELEMENTS[selectedElement].spark,
+          gravity: 10,
+        });
+      }
 
       // Keep Dragon Guardian smoothly colliding around static obstacles & charging barriers
       for (const ob of obstacles) {
@@ -1049,6 +1066,7 @@
           const dmg = w.damage || 12;
           const hpDmg = w.kind === "imp" ? 12 : 16;
           state.health = Math.max(0, state.health - hpDmg);
+          state.screenShake = 8;
           state.warmth = Math.max(0, state.warmth - dmg);
           state.bond = Math.max(0, state.bond - 6);
           state.eggWobbleVel += (dx > 0 ? 1 : -1) * 9;
@@ -2430,6 +2448,12 @@
   }
 
   function render() {
+    ctx.save();
+    if (state.screenShake > 0.2) {
+      const sx = (Math.random() - 0.5) * state.screenShake * 1.4;
+      const sy = (Math.random() - 0.5) * state.screenShake * 1.4;
+      ctx.translate(sx, sy);
+    }
     drawSkyAndMountains();
     const egg = getEggCenter();
     drawAltarAndBraziers(egg);
@@ -2447,6 +2471,7 @@
     drawPowerUps(egg);
     drawWisps();
     drawEffects();
+    ctx.restore();
   }
 
   let lastTs = performance.now();
