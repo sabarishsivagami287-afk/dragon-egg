@@ -172,6 +172,7 @@
   let wisps = [];
   let shards = [];
   let guardianBolts = [];
+  let obstacles = [];
   let toastTimer = null;
 
   const guardian = {
@@ -215,6 +216,28 @@
       phase: Math.random() * Math.PI * 2,
       r: 1.5 + Math.random() * 2,
     }));
+
+    buildObstacles();
+  }
+
+  function buildObstacles() {
+    const egg = getEggCenter();
+    const gy = egg.y + egg.radiusY * 0.88;
+    obstacles = [
+      // Left & right mossy sanctuary rocks
+      { type: "rock", x: egg.x - 230, y: gy + 18, r: 30 },
+      { type: "rock", x: egg.x + 235, y: gy + 20, r: 32 },
+      { type: "rock", x: egg.x - 165, y: gy + 44, r: 20 },
+      { type: "rock", x: egg.x + 170, y: gy + 42, r: 22 },
+
+      // Protective runed stone barriers flanking the nest
+      { type: "barrier", x: egg.x - 195, y: gy - 54, r: 24, w: 30, h: 72 },
+      { type: "barrier", x: egg.x + 195, y: gy - 54, r: 24, w: 30, h: 72 },
+
+      // Outer sanctuary mini-trees framing the egg
+      { type: "tree", x: egg.x - 285, y: gy + 6, r: 28 },
+      { type: "tree", x: egg.x + 290, y: gy + 6, r: 28 },
+    ];
   }
 
   function getEggCenter() {
@@ -550,6 +573,18 @@
 
       guardian.x = Math.max(48, Math.min(width - 48, guardian.x + guardian.vx * dt));
       guardian.y = Math.max(96, Math.min(height * 0.72, guardian.y + guardian.vy * dt));
+
+      // Keep Dragon Guardian smoothly colliding around static obstacles
+      for (const ob of obstacles) {
+        const dx = guardian.x - ob.x;
+        const dy = guardian.y - ob.y;
+        const minDist = ob.r + 22;
+        const dist = Math.hypot(dx, dy) || 0.001;
+        if (dist < minDist) {
+          guardian.x = ob.x + (dx / dist) * minDist;
+          guardian.y = ob.y + (dy / dist) * minDist;
+        }
+      }
 
       // Auto-fire elemental bolt when idle and a wisp is close
       if (playerControlTimer <= 0 && targetWisp && closestDist < 260 && guardian.attackCooldown <= 0) {
@@ -1011,6 +1046,70 @@
       ctx.stroke();
     }
     ctx.restore();
+  }
+
+  function drawObstacles() {
+    for (const ob of obstacles) {
+      ctx.save();
+      if (ob.type === "rock") {
+        // Soft ground shadow
+        ctx.fillStyle = "rgba(8, 6, 18, 0.42)";
+        ctx.beginPath();
+        ctx.ellipse(ob.x, ob.y + ob.r * 0.55, ob.r * 1.15, ob.r * 0.35, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Main stone boulder
+        const rg = ctx.createRadialGradient(ob.x - ob.r * 0.3, ob.y - ob.r * 0.3, 4, ob.x, ob.y, ob.r * 1.1);
+        rg.addColorStop(0, "#5c5b7c");
+        rg.addColorStop(0.65, "#393754");
+        rg.addColorStop(1, "#222036");
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.moveTo(ob.x - ob.r, ob.y + ob.r * 0.42);
+        ctx.quadraticCurveTo(ob.x - ob.r * 0.9, ob.y - ob.r * 0.72, ob.x, ob.y - ob.r * 0.78);
+        ctx.quadraticCurveTo(ob.x + ob.r * 0.95, ob.y - ob.r * 0.65, ob.x + ob.r, ob.y + ob.r * 0.42);
+        ctx.closePath();
+        ctx.fill();
+
+        // Moss cap
+        ctx.fillStyle = "rgba(74, 158, 134, 0.55)";
+        ctx.beginPath();
+        ctx.ellipse(ob.x - ob.r * 0.15, ob.y - ob.r * 0.48, ob.r * 0.55, ob.r * 0.22, -0.18, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (ob.type === "barrier") {
+        // Protective runed stone barrier pillar
+        const bw = ob.w;
+        const bh = ob.h;
+        ctx.fillStyle = "rgba(8, 6, 18, 0.45)";
+        ctx.beginPath();
+        ctx.ellipse(ob.x, ob.y + bh * 0.52, bw * 0.9, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#3e3a5c";
+        ctx.beginPath();
+        ctx.roundRect(ob.x - bw / 2, ob.y - bh / 2, bw, bh, 8);
+        ctx.fill();
+
+        ctx.fillStyle = "#524c75";
+        ctx.beginPath();
+        ctx.roundRect(ob.x - bw * 0.62, ob.y - bh / 2 - 8, bw * 1.24, 14, 5);
+        ctx.fill();
+
+        // Glowing carved rune line
+        const pulse = 0.55 + 0.4 * Math.sin(time * 2.6 + ob.x * 0.02);
+        ctx.strokeStyle = `rgba(148, 228, 255, ${pulse.toFixed(2)})`;
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = "#7adfff";
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(ob.x, ob.y - bh * 0.28);
+        ctx.lineTo(ob.x, ob.y + bh * 0.26);
+        ctx.stroke();
+      } else if (ob.type === "tree") {
+        drawFantasyTree(ob.x, ob.y + 18, 0.62, "#193a4d", "#6ef2d6");
+      }
+      ctx.restore();
+    }
   }
 
   function drawRuneWave(egg) {
@@ -1527,6 +1626,7 @@
     drawSkyAndMountains();
     const egg = getEggCenter();
     drawAltarAndBraziers(egg);
+    drawObstacles();
     drawRuneWave(egg);
     if (mode === "hatched") {
       drawBabyDragon(egg);
