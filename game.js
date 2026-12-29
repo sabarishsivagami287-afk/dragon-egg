@@ -19,6 +19,8 @@
   const warmthVal = document.getElementById("warmthVal");
   const bondVal = document.getElementById("bondVal");
   const hatchVal = document.getElementById("hatchVal");
+  const timerBadge = document.getElementById("timerBadge");
+  const scoreBadge = document.getElementById("scoreBadge");
   const essenceBadge = document.getElementById("essenceBadge");
   const muteBtn = document.getElementById("muteBtn");
   const toastEl = document.getElementById("toast");
@@ -178,6 +180,8 @@
     level2Orbs: 0,
     level2Done: false,
     hazardHitCooldown: 0,
+    timeLeft: 120,
+    score: 0,
   };
 
   // Ambient stars, fireflies, particles, wisps, shell shards
@@ -330,6 +334,8 @@
     state.level2Orbs = 0;
     state.level2Done = false;
     state.hazardHitCooldown = 0;
+    state.timeLeft = 120;
+    state.score = 0;
     elapsedPlayTime = 0;
     wisps = [];
     shards = [];
@@ -370,6 +376,11 @@
     warmthVal.textContent = `${w}%`;
     bondVal.textContent = `${b}%`;
     hatchVal.textContent = `${h}%`;
+    const mins = Math.floor(Math.max(0, state.timeLeft) / 60);
+    const secs = Math.floor(Math.max(0, state.timeLeft) % 60).toString().padStart(2, "0");
+    timerBadge.textContent = `⏱ ${mins}:${secs}`;
+    timerBadge.style.color = state.timeLeft <= 20 ? "#ff6b81" : "";
+    scoreBadge.textContent = `🏆 ${state.score}`;
     essenceBadge.textContent = `✨ ${state.essence}`;
     stageLabel.textContent = getStageName(state.hatch);
 
@@ -399,6 +410,7 @@
     state.cooldownWarm = 0.7;
     state.warmth = Math.min(100, state.warmth + 16);
     state.health = Math.min(100, state.health + 4);
+    state.score += 25;
     state.hatch = Math.min(100, state.hatch + 3.2);
     state.fireBoost = 1.0;
     state.eggWobbleVel += (Math.random() > 0.5 ? 1 : -1) * 4.5;
@@ -415,6 +427,7 @@
     state.cooldownSing = 1.0;
     state.bond = Math.min(100, state.bond + 18);
     state.health = Math.min(100, state.health + 6);
+    state.score += 30;
     state.hatch = Math.min(100, state.hatch + 3.8);
     state.runeWave = 1.0;
     state.eggScalePulse = 1.07;
@@ -429,6 +442,7 @@
     if (mode !== "playing" || state.cooldownPolish > 0) return;
     state.cooldownPolish = 0.5;
     state.essence += 5;
+    state.score += 40;
     state.bond = Math.min(100, state.bond + 6);
     state.hatch = Math.min(100, state.hatch + 4.5);
     state.eggWobbleVel += (Math.random() > 0.5 ? 1 : -1) * 6.5;
@@ -545,9 +559,10 @@
     if (state.level === 1 && state.level1Step === 2) {
       state.level1WispsDefeated += 1;
       if (state.level1WispsDefeated >= 3) {
-        state.level1Step = 3;
-        state.essence += 35;
-        state.hatch = Math.min(100, state.hatch + 15);
+      state.level1Step = 3;
+      state.essence += 35;
+      state.score += 300;
+      state.hatch = Math.min(100, state.hatch + 15);
         playHatchFanfare();
         startLevel2();
       }
@@ -562,6 +577,7 @@
       state.level2Done = true;
       movingHazards = [];
       state.essence += 60;
+      state.score += 500;
       state.hatch = Math.min(100, state.hatch + 20);
       showToast("Level 2 Complete! +60 Essence & +20% Hatch!");
       playHatchFanfare();
@@ -646,6 +662,14 @@
 
     if (mode === "playing") {
       elapsedPlayTime += dt;
+      state.timeLeft = Math.max(0, state.timeLeft - dt);
+      if (state.timeLeft <= 0 && mode === "playing") {
+        mode = "gameover";
+        hudBottom.classList.add("hidden");
+        objectivePill.classList.add("hidden");
+        gameOverOverlay.classList.remove("hidden");
+        return;
+      }
       state.cooldownWarm = Math.max(0, state.cooldownWarm - dt);
       state.cooldownSing = Math.max(0, state.cooldownSing - dt);
       state.cooldownPolish = Math.max(0, state.cooldownPolish - dt);
@@ -733,6 +757,7 @@
         if (ob.type === "barrier" && !ob.charged && state.level1Step === 1 && dist < ob.r + 62) {
           ob.charged = true;
           state.barriersCharged += 1;
+          state.score += 100;
           spawnParticles(ob.x, ob.y, "#8ce8ff", 16, 130, -20);
           spawnFloatingText(ob.x, ob.y - 44, "Barrier Charged!", "#8ce8ff");
           playChime();
@@ -772,6 +797,7 @@
             spawnParticles(w.x, w.y, ELEMENTS[selectedElement].spark, 16, 150, 40);
             spawnFloatingText(w.x, w.y - 14, "Protected! +8 ✨", ELEMENTS[selectedElement].shellLight);
             state.essence += 8;
+            state.score += 80;
             state.banished += 1;
             state.hatch = Math.min(100, state.hatch + 1.6);
             registerEnemyDefeat();
@@ -862,6 +888,7 @@
           guardian.vx += ((guardian.x - w.x) / (gDist || 1)) * 120;
           guardian.vy += ((guardian.y - w.y) / (gDist || 1)) * 120;
           state.essence += 10;
+          state.score += 80;
           state.banished += 1;
           state.hatch = Math.min(100, state.hatch + 1.8);
           registerEnemyDefeat();
@@ -2274,6 +2301,7 @@
           level2OrbsList.splice(i, 1);
           state.level2Orbs += 1;
           state.essence += 15;
+          state.score += 150;
           spawnParticles(o.x, oy, "#ffe066", 16, 150, 20);
           spawnFloatingText(o.x, oy - 16, "Orb Collected! +15 ✨", "#ffe066");
           playChime();
@@ -2289,6 +2317,7 @@
       if (Math.hypot(x - w.x, y - w.y) <= w.r * 1.9) {
         wisps.splice(i, 1);
         state.essence += 12;
+        state.score += 100;
         state.banished += 1;
         state.hatch = Math.min(100, state.hatch + 2.5);
         registerEnemyDefeat();
