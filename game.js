@@ -426,12 +426,16 @@
     const fromLeft = Math.random() > 0.5;
     const x = fromLeft ? -30 : width + 30;
     const y = 110 + Math.random() * (height * 0.34);
+    const kind = Math.random() > 0.45 ? "imp" : "frost";
     wisps.push({
       x,
       y,
-      r: 22,
-      speed: 48 + Math.random() * 34,
+      r: kind === "imp" ? 23 : 22,
+      speed: kind === "imp" ? 56 + Math.random() * 28 : 44 + Math.random() * 24,
       wobble: Math.random() * Math.PI * 2,
+      kind,
+      damage: kind === "imp" ? 10 : 14,
+      label: kind === "imp" ? "Imp Strike!" : "Frost Chill!",
     });
   }
 
@@ -730,12 +734,13 @@
         if (wispDestroyed) continue;
 
         if (dist < egg.radiusX * 0.9) {
-          state.warmth = Math.max(0, state.warmth - 12);
+          const dmg = w.damage || 12;
+          state.warmth = Math.max(0, state.warmth - dmg);
           state.bond = Math.max(0, state.bond - 6);
-          state.eggWobbleVel += (dx > 0 ? 1 : -1) * 8;
-          spawnParticles(w.x, w.y, "#74c0fc", 12, 120, 40);
-          spawnFloatingText(egg.x, egg.y - 60, "Brr! -12 Warmth", "#9bd1ff");
-          showToast("A frost wisp chilled the nest!");
+          state.eggWobbleVel += (dx > 0 ? 1 : -1) * 9;
+          spawnParticles(w.x, w.y, w.kind === "imp" ? "#c084fc" : "#74c0fc", 14, 130, 40);
+          spawnFloatingText(egg.x, egg.y - 60, `${w.label || "Hit!"} -${dmg} Warmth`, w.kind === "imp" ? "#e5b8ff" : "#9bd1ff");
+          showToast(w.kind === "imp" ? "A Shadow Imp struck the egg!" : "A Frost Sprite chilled the nest!");
           playTone(170, 0.25, "sine", 0.07, 90);
           wisps.splice(i, 1);
         }
@@ -1671,20 +1676,114 @@
   }
 
   function drawWisps() {
+    const egg = getEggCenter();
     for (const w of wisps) {
-      const g = ctx.createRadialGradient(w.x, w.y, 4, w.x, w.y, w.r * 1.9);
-      g.addColorStop(0, "rgba(214, 244, 255, 0.95)");
-      g.addColorStop(0.45, "rgba(77, 171, 247, 0.65)");
-      g.addColorStop(1, "rgba(77, 171, 247, 0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(w.x, w.y, w.r * 1.9, 0, Math.PI * 2);
-      ctx.fill();
+      const facing = egg.x >= w.x ? 1 : -1;
+      const flap = Math.sin(time * 12 + w.wobble) * 0.45;
+      ctx.save();
+      ctx.translate(w.x, w.y);
+      ctx.scale(facing, 1);
 
-      ctx.fillStyle = "#e8f8ff";
-      ctx.beginPath();
-      ctx.arc(w.x, w.y, w.r * 0.48, 0, Math.PI * 2);
-      ctx.fill();
+      if (w.kind === "imp") {
+        // Shadow Imp aura
+        const g = ctx.createRadialGradient(0, 0, 4, 0, 0, w.r * 1.9);
+        g.addColorStop(0, "rgba(186, 114, 255, 0.42)");
+        g.addColorStop(1, "rgba(186, 114, 255, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, w.r * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bat wings
+        ctx.save();
+        ctx.rotate(-0.3 + flap);
+        ctx.fillStyle = "#3a1e5c";
+        ctx.beginPath();
+        ctx.moveTo(-4, -2);
+        ctx.quadraticCurveTo(-24, -28, -32, -8);
+        ctx.quadraticCurveTo(-18, -2, -6, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Body
+        ctx.fillStyle = "#26143d";
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 16, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Horns
+        ctx.fillStyle = "#a855f7";
+        ctx.beginPath();
+        ctx.moveTo(-6, -9);
+        ctx.lineTo(-14, -22);
+        ctx.lineTo(-1, -11);
+        ctx.moveTo(4, -9);
+        ctx.lineTo(12, -22);
+        ctx.lineTo(9, -10);
+        ctx.fill();
+
+        // Glowing angry eyes
+        ctx.fillStyle = "#ffe066";
+        ctx.beginPath();
+        ctx.arc(4, -2, 3.2, 0, Math.PI * 2);
+        ctx.arc(11, -1, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Spiky tail
+        ctx.strokeStyle = "#5b2a86";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-14, 6);
+        ctx.quadraticCurveTo(-24, 14 + Math.sin(time * 8 + w.wobble) * 5, -28, 2);
+        ctx.stroke();
+      } else {
+        // Frost Sprite aura
+        const g = ctx.createRadialGradient(0, 0, 4, 0, 0, w.r * 2.0);
+        g.addColorStop(0, "rgba(180, 240, 255, 0.78)");
+        g.addColorStop(0.5, "rgba(77, 171, 247, 0.42)");
+        g.addColorStop(1, "rgba(77, 171, 247, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, w.r * 2.0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Trailing icy cape
+        ctx.fillStyle = "rgba(116, 192, 252, 0.78)";
+        ctx.beginPath();
+        ctx.moveTo(0, -14);
+        ctx.quadraticCurveTo(-18, 4, -22, 16 + Math.sin(time * 7 + w.wobble) * 4);
+        ctx.lineTo(-4, 12);
+        ctx.lineTo(10, 16);
+        ctx.quadraticCurveTo(14, -4, 0, -14);
+        ctx.closePath();
+        ctx.fill();
+
+        // Hooded head & glowing core
+        ctx.fillStyle = "#e8f8ff";
+        ctx.beginPath();
+        ctx.arc(2, -3, 10, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ice crown spikes
+        ctx.fillStyle = "#74c0fc";
+        ctx.beginPath();
+        ctx.moveTo(-5, -10);
+        ctx.lineTo(-2, -22);
+        ctx.lineTo(2, -12);
+        ctx.lineTo(7, -20);
+        ctx.lineTo(9, -10);
+        ctx.closePath();
+        ctx.fill();
+
+        // Piercing cyan eyes
+        ctx.fillStyle = "#0b3d66";
+        ctx.beginPath();
+        ctx.arc(5, -3, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
     }
   }
 
