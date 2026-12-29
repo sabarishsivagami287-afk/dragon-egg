@@ -609,8 +609,15 @@
           }
         }
         if (dist < minDist) {
-          guardian.x = ob.x + (dx / dist) * minDist;
-          guardian.y = ob.y + (dy / dist) * minDist;
+          const nx = dx / dist;
+          const ny = dy / dist;
+          guardian.x = ob.x + nx * minDist;
+          guardian.y = ob.y + ny * minDist;
+          const vn = guardian.vx * nx + guardian.vy * ny;
+          if (vn < 0) {
+            guardian.vx -= 1.35 * vn * nx;
+            guardian.vy -= 1.35 * vn * ny;
+          }
         }
       }
 
@@ -661,6 +668,66 @@
         const dist = Math.hypot(dx, dy) || 1;
         w.x += (dx / dist) * w.speed * dt;
         w.y += (dy / dist) * w.speed * dt + Math.sin(w.wobble) * 20 * dt;
+
+        // Collision: Player (Dragon Guardian) vs Dangerous Object (Frost Wisp)
+        const gDist = Math.hypot(guardian.x - w.x, guardian.y - w.y);
+        if (gDist < w.r + 24) {
+          spawnParticles(w.x, w.y, ELEMENTS[selectedElement].spark, 16, 155, 40);
+          spawnFloatingText(w.x, w.y - 14, "Blocked! +10 ✨", ELEMENTS[selectedElement].shellLight);
+          guardian.vx += ((guardian.x - w.x) / (gDist || 1)) * 120;
+          guardian.vy += ((guardian.y - w.y) / (gDist || 1)) * 120;
+          state.essence += 10;
+          state.banished += 1;
+          state.hatch = Math.min(100, state.hatch + 1.8);
+          if (state.level1Step === 2) {
+            state.level1WispsDefeated += 1;
+            if (state.level1WispsDefeated >= 3) {
+              state.level1Step = 3;
+              state.essence += 35;
+              state.hatch = Math.min(100, state.hatch + 15);
+              showToast("Level 1 Complete! +35 Essence & +15% Hatch!");
+              playHatchFanfare();
+            }
+          }
+          playTone(620, 0.14, "triangle", 0.06, 980);
+          wisps.splice(i, 1);
+          continue;
+        }
+
+        // Collision: Static Obstacles vs Dangerous Object (Frost Wisp)
+        let wispDestroyed = false;
+        for (const ob of obstacles) {
+          const odx = w.x - ob.x;
+          const ody = w.y - ob.y;
+          const oDist = Math.hypot(odx, ody) || 0.001;
+          if (oDist < ob.r + w.r) {
+            if (ob.type === "barrier" && ob.charged) {
+              spawnParticles(w.x, w.y, "#fff09c", 14, 140, 30);
+              spawnFloatingText(ob.x, ob.y - 44, "Shield Deflect!", "#fff09c");
+              state.essence += 6;
+              state.banished += 1;
+              if (state.level1Step === 2) {
+                state.level1WispsDefeated += 1;
+                if (state.level1WispsDefeated >= 3) {
+                  state.level1Step = 3;
+                  state.essence += 35;
+                  state.hatch = Math.min(100, state.hatch + 15);
+                  showToast("Level 1 Complete! +35 Essence & +15% Hatch!");
+                  playHatchFanfare();
+                }
+              }
+              playTone(540, 0.14, "sine", 0.05, 860);
+              wisps.splice(i, 1);
+              wispDestroyed = true;
+              break;
+            } else {
+              // Bounce wisp smoothly around uncharged barrier / rock / tree
+              w.x = ob.x + (odx / oDist) * (ob.r + w.r);
+              w.y = ob.y + (ody / oDist) * (ob.r + w.r);
+            }
+          }
+        }
+        if (wispDestroyed) continue;
 
         if (dist < egg.radiusX * 0.9) {
           state.warmth = Math.max(0, state.warmth - 12);
