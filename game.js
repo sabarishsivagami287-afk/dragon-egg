@@ -184,6 +184,10 @@
     flash: 0,
   };
 
+  // Player keyboard state
+  const keys = new Set();
+  let playerControlTimer = 0;
+
   function resize() {
     width = window.innerWidth;
     height = window.innerHeight;
@@ -498,15 +502,19 @@
 
       const egg = getEggCenter();
 
-      // Update Dragon Guardian patrol & wisp interception
+      // Update Dragon Guardian (player WASD/Arrows movement + auto-patrol fallback)
       guardian.attackCooldown = Math.max(0, guardian.attackCooldown - dt);
       guardian.flash = Math.max(0, guardian.flash - dt * 3);
 
-      let targetX = egg.x + Math.cos(time * 0.8) * 165;
-      let targetY = egg.y - 135 + Math.sin(time * 1.6) * 28;
+      let moveX = 0;
+      let moveY = 0;
+      if (keys.has("ArrowLeft") || keys.has("a")) moveX -= 1;
+      if (keys.has("ArrowRight") || keys.has("d")) moveX += 1;
+      if (keys.has("ArrowUp") || keys.has("w")) moveY -= 1;
+      if (keys.has("ArrowDown") || keys.has("s")) moveY += 1;
+
       let targetWisp = null;
       let closestDist = Infinity;
-
       for (const w of wisps) {
         const d = Math.hypot(w.x - egg.x, w.y - egg.y);
         if (d < closestDist) {
@@ -515,35 +523,37 @@
         }
       }
 
-      if (targetWisp && closestDist < 320) {
-        targetX = targetWisp.x + (targetWisp.x < egg.x ? 75 : -75);
-        targetY = targetWisp.y - 36;
+      if (moveX !== 0 || moveY !== 0) {
+        playerControlTimer = 2.0;
+        const mag = Math.hypot(moveX, moveY) || 1;
+        const speed = 320;
+        guardian.vx += ((moveX / mag) * speed - guardian.vx) * Math.min(1, dt * 10);
+        guardian.vy += ((moveY / mag) * speed - guardian.vy) * Math.min(1, dt * 10);
+        if (moveX !== 0) guardian.facing = moveX > 0 ? 1 : -1;
+      } else if (playerControlTimer > 0) {
+        playerControlTimer -= dt;
+        guardian.vx *= Math.pow(0.08, dt);
+        guardian.vy *= Math.pow(0.08, dt);
+      } else {
+        let targetX = egg.x + Math.cos(time * 0.8) * 165;
+        let targetY = egg.y - 135 + Math.sin(time * 1.6) * 28;
+        if (targetWisp && closestDist < 320) {
+          targetX = targetWisp.x + (targetWisp.x < egg.x ? 75 : -75);
+          targetY = targetWisp.y - 36;
+        }
+        const gdx = targetX - guardian.x;
+        const gdy = targetY - guardian.y;
+        guardian.vx += (gdx * 2.8 - guardian.vx) * Math.min(1, dt * 4);
+        guardian.vy += (gdy * 2.8 - guardian.vy) * Math.min(1, dt * 4);
+        guardian.facing = targetWisp ? (targetWisp.x >= guardian.x ? 1 : -1) : (guardian.vx >= -5 ? 1 : -1);
       }
 
-      const gdx = targetX - guardian.x;
-      const gdy = targetY - guardian.y;
-      guardian.vx += (gdx * 2.8 - guardian.vx) * Math.min(1, dt * 4);
-      guardian.vy += (gdy * 2.8 - guardian.vy) * Math.min(1, dt * 4);
-      guardian.x += guardian.vx * dt;
-      guardian.y += guardian.vy * dt;
-      guardian.facing = targetWisp ? (targetWisp.x >= guardian.x ? 1 : -1) : (guardian.vx >= -5 ? 1 : -1);
+      guardian.x = Math.max(48, Math.min(width - 48, guardian.x + guardian.vx * dt));
+      guardian.y = Math.max(96, Math.min(height * 0.72, guardian.y + guardian.vy * dt));
 
-      // Fire elemental bolt to intercept closest wisp
-      if (targetWisp && closestDist < 260 && guardian.attackCooldown <= 0) {
-        guardian.attackCooldown = 2.8;
-        guardian.flash = 1.0;
-        const bx = targetWisp.x - guardian.x;
-        const by = targetWisp.y - guardian.y;
-        const bdist = Math.hypot(bx, by) || 1;
-        guardianBolts.push({
-          x: guardian.x + guardian.facing * 24,
-          y: guardian.y - 4,
-          vx: (bx / bdist) * 460,
-          vy: (by / bdist) * 460,
-          life: 1.0,
-          color: ELEMENTS[selectedElement].spark,
-        });
-        playTone(420, 0.14, "sawtooth", 0.04, 680);
+      // Auto-fire elemental bolt when idle and a wisp is close
+      if (playerControlTimer <= 0 && targetWisp && closestDist < 260 && guardian.attackCooldown <= 0) {
+        fireGuardianBolt(targetWisp);
       }
 
       // Update guardian bolts
@@ -1573,10 +1583,57 @@
   btnSing.addEventListener("click", actionSing);
   btnPolish.addEventListener("click", actionPolish);
 
+  function fireGuardianBolt(targetWisp = null) {
+    if (mode !== "playing" || guardian.attackCooldown > 0) return;
+    guardian.attackCooldown = 0.55;
+    guardian.flash = 1.0;
+    let dx = guardian.facing;
+    let dy = 0;
+    if (targetWisp) {
+      dx = targetWisp.x - guardian.x;
+      dy = targetWisp.y - guardian.y;
+      guardian.facing = dx >= 0 ? 1 : -1;
+    }
+    const dist = Math.hypot(dx, dy) || 1;
+    guardianBolts.push({
+      x: guardian.x + guardian.facing * 24,
+      y: guardian.y - 4,
+      vx: (dx / dist) * 500,
+      vy: (dy / dist) * 500,
+      life: 1.1,
+      color: ELEMENTS[selectedElement].spark,
+    });
+    playTone(420, 0.14, "sawtooth", 0.04, 680);
+  }
+
   window.addEventListener("keydown", (e) => {
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) {
+      e.preventDefault();
+    }
+    keys.add(key);
+
     if (e.key === "1") actionWarm();
     if (e.key === "2") actionSing();
     if (e.key === "3") actionPolish();
+    if (e.key === " " && mode === "playing") {
+      // Aim at nearest wisp if any, otherwise shoot straight ahead
+      let nearest = null;
+      let best = Infinity;
+      for (const w of wisps) {
+        const d = Math.hypot(w.x - guardian.x, w.y - guardian.y);
+        if (d < best) {
+          best = d;
+          nearest = w;
+        }
+      }
+      fireGuardianBolt(nearest);
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    keys.delete(key);
   });
 
   muteBtn.addEventListener("click", () => {
