@@ -7,6 +7,7 @@
   const hudBottom = document.getElementById("hudBottom");
   const stageBanner = document.getElementById("stageBanner");
   const objectivePill = document.getElementById("objectivePill");
+  const objectiveTag = document.getElementById("objectiveTag");
   const objectiveText = document.getElementById("objectiveText");
   const eggNameLabel = document.getElementById("eggNameLabel");
   const stageLabel = document.getElementById("stageLabel");
@@ -167,6 +168,11 @@
     level1Step: 1, // 1 = charge barriers, 2 = banish 3 wisps, 3 = done
     barriersCharged: 0,
     level1WispsDefeated: 0,
+    level: 1,
+    level2Enemies: 0,
+    level2Orbs: 0,
+    level2Done: false,
+    hazardHitCooldown: 0,
   };
 
   // Ambient stars, fireflies, particles, wisps, shell shards
@@ -178,6 +184,8 @@
   let shards = [];
   let guardianBolts = [];
   let obstacles = [];
+  let movingHazards = [];
+  let level2OrbsList = [];
   let toastTimer = null;
 
   const guardian = {
@@ -311,12 +319,19 @@
     state.level1Step = 1;
     state.barriersCharged = 0;
     state.level1WispsDefeated = 0;
+    state.level = 1;
+    state.level2Enemies = 0;
+    state.level2Orbs = 0;
+    state.level2Done = false;
+    state.hazardHitCooldown = 0;
     elapsedPlayTime = 0;
     wisps = [];
     shards = [];
     particles = [];
     floatingTexts = [];
     guardianBolts = [];
+    movingHazards = [];
+    level2OrbsList = [];
     buildObstacles();
     const egg = getEggCenter();
     guardian.x = egg.x - 160;
@@ -348,12 +363,19 @@
     btnSing.classList.toggle("cooldown", state.cooldownSing > 0);
     btnPolish.classList.toggle("cooldown", state.cooldownPolish > 0);
 
-    if (state.level1Step === 1) {
-      objectiveText.textContent = `Step 1/2: Fly near both stone barriers (${state.barriersCharged}/2)`;
-    } else if (state.level1Step === 2) {
-      objectiveText.textContent = `Step 2/2: Banish 3 frost wisps (${state.level1WispsDefeated}/3)`;
+    if (state.level === 1) {
+      objectiveTag.textContent = "Level 1";
+      if (state.level1Step === 1) {
+        objectiveText.textContent = `Step 1/2: Fly near both stone barriers (${state.barriersCharged}/2)`;
+      } else {
+        objectiveText.textContent = `Step 2/2: Banish 3 enemies (${state.level1WispsDefeated}/3)`;
+      }
+    } else if (state.level === 2 && !state.level2Done) {
+      objectiveTag.textContent = "Level 2";
+      objectiveText.textContent = `Enemies (${state.level2Enemies}/4)  •  Orbs (${state.level2Orbs}/3) — Dodge Hazards!`;
     } else {
-      objectiveText.textContent = "Level 1 Complete! Sanctuary Shield Active";
+      objectiveTag.textContent = "Sanctuary";
+      objectiveText.textContent = "All Levels Complete! Keep hatching your dragon";
     }
   }
 
@@ -437,6 +459,55 @@
       damage: kind === "imp" ? 10 : 14,
       label: kind === "imp" ? "Imp Strike!" : "Frost Chill!",
     });
+  }
+
+  function startLevel2() {
+    state.level = 2;
+    state.level2Enemies = 0;
+    state.level2Orbs = 0;
+    state.level2Done = false;
+    state.hazardHitCooldown = 0;
+    movingHazards = [
+      { x: width * 0.25, y: height * 0.28, vx: 135, r: 24, angle: 0 },
+      { x: width * 0.75, y: height * 0.42, vx: -155, r: 22, angle: 0 },
+    ];
+    level2OrbsList = [];
+    for (let i = 0; i < 3; i++) {
+      level2OrbsList.push({
+        x: width * (0.24 + i * 0.26),
+        y: height * (0.22 + (i % 2) * 0.16),
+        r: 16,
+        phase: i * 1.9,
+      });
+    }
+    showToast("Level 2! Banish 4 enemies & collect 3 orbs while dodging hazards!");
+  }
+
+  function registerEnemyDefeat() {
+    if (state.level === 1 && state.level1Step === 2) {
+      state.level1WispsDefeated += 1;
+      if (state.level1WispsDefeated >= 3) {
+        state.level1Step = 3;
+        state.essence += 35;
+        state.hatch = Math.min(100, state.hatch + 15);
+        playHatchFanfare();
+        startLevel2();
+      }
+    } else if (state.level === 2 && !state.level2Done) {
+      state.level2Enemies = Math.min(4, state.level2Enemies + 1);
+      checkLevel2Complete();
+    }
+  }
+
+  function checkLevel2Complete() {
+    if (state.level === 2 && !state.level2Done && state.level2Enemies >= 4 && state.level2Orbs >= 3) {
+      state.level2Done = true;
+      movingHazards = [];
+      state.essence += 60;
+      state.hatch = Math.min(100, state.hatch + 20);
+      showToast("Level 2 Complete! +60 Essence & +20% Hatch!");
+      playHatchFanfare();
+    }
   }
 
   function checkHatch() {
@@ -645,16 +716,7 @@
             state.essence += 8;
             state.banished += 1;
             state.hatch = Math.min(100, state.hatch + 1.6);
-            if (state.level1Step === 2) {
-              state.level1WispsDefeated += 1;
-              if (state.level1WispsDefeated >= 3) {
-                state.level1Step = 3;
-                state.essence += 35;
-                state.hatch = Math.min(100, state.hatch + 15);
-                showToast("Level 1 Complete! +35 Essence & +15% Hatch!");
-                playHatchFanfare();
-              }
-            }
+            registerEnemyDefeat();
             wisps.splice(j, 1);
             hit = true;
             playTone(720, 0.12, "triangle", 0.05, 1080);
@@ -662,6 +724,48 @@
           }
         }
         if (hit || b.life <= 0) guardianBolts.splice(i, 1);
+      }
+
+      // Level 2: Update moving hazards & simultaneous target orbs
+      if (state.level === 2 && !state.level2Done) {
+        state.hazardHitCooldown = Math.max(0, state.hazardHitCooldown - dt);
+        for (const h of movingHazards) {
+          h.x += h.vx * dt;
+          h.angle += dt * 5.2;
+          if (h.x < 60) {
+            h.x = 60;
+            h.vx = Math.abs(h.vx);
+          } else if (h.x > width - 60) {
+            h.x = width - 60;
+            h.vx = -Math.abs(h.vx);
+          }
+          const hd = Math.hypot(guardian.x - h.x, guardian.y - h.y);
+          if (hd < h.r + 22 && state.hazardHitCooldown <= 0) {
+            state.hazardHitCooldown = 1.1;
+            state.warmth = Math.max(0, state.warmth - 8);
+            const nx = (guardian.x - h.x) / (hd || 1);
+            const ny = (guardian.y - h.y) / (hd || 1);
+            guardian.vx = nx * 240;
+            guardian.vy = ny * 240;
+            spawnParticles(guardian.x, guardian.y, "#ff5c7c", 14, 140, 40);
+            spawnFloatingText(guardian.x, guardian.y - 26, "Hazard! -8 Warmth", "#ff8da3");
+            playTone(150, 0.2, "sawtooth", 0.06, 80);
+          }
+        }
+
+        for (let i = level2OrbsList.length - 1; i >= 0; i--) {
+          const o = level2OrbsList[i];
+          const oy = o.y + Math.sin(time * 2.4 + o.phase) * 10;
+          if (Math.hypot(guardian.x - o.x, guardian.y - oy) < o.r + 28) {
+            level2OrbsList.splice(i, 1);
+            state.level2Orbs += 1;
+            state.essence += 15;
+            spawnParticles(o.x, oy, "#ffe066", 16, 150, 20);
+            spawnFloatingText(o.x, oy - 16, "Orb Collected! +15 ✨", "#ffe066");
+            playChime();
+            checkLevel2Complete();
+          }
+        }
       }
 
       for (let i = wisps.length - 1; i >= 0; i--) {
@@ -683,16 +787,7 @@
           state.essence += 10;
           state.banished += 1;
           state.hatch = Math.min(100, state.hatch + 1.8);
-          if (state.level1Step === 2) {
-            state.level1WispsDefeated += 1;
-            if (state.level1WispsDefeated >= 3) {
-              state.level1Step = 3;
-              state.essence += 35;
-              state.hatch = Math.min(100, state.hatch + 15);
-              showToast("Level 1 Complete! +35 Essence & +15% Hatch!");
-              playHatchFanfare();
-            }
-          }
+          registerEnemyDefeat();
           playTone(620, 0.14, "triangle", 0.06, 980);
           wisps.splice(i, 1);
           continue;
@@ -710,16 +805,7 @@
               spawnFloatingText(ob.x, ob.y - 44, "Shield Deflect!", "#fff09c");
               state.essence += 6;
               state.banished += 1;
-              if (state.level1Step === 2) {
-                state.level1WispsDefeated += 1;
-                if (state.level1WispsDefeated >= 3) {
-                  state.level1Step = 3;
-                  state.essence += 35;
-                  state.hatch = Math.min(100, state.hatch + 15);
-                  showToast("Level 1 Complete! +35 Essence & +15% Hatch!");
-                  playHatchFanfare();
-                }
-              }
+              registerEnemyDefeat();
               playTone(540, 0.14, "sine", 0.05, 860);
               wisps.splice(i, 1);
               wispDestroyed = true;
@@ -1675,6 +1761,59 @@
     }
   }
 
+  function drawLevel2Elements() {
+    if (state.level !== 2 || state.level2Done) return;
+
+    // Collectible Sanctuary Orbs
+    for (const o of level2OrbsList) {
+      const oy = o.y + Math.sin(time * 2.4 + o.phase) * 10;
+      const og = ctx.createRadialGradient(o.x, oy, 3, o.x, oy, o.r * 2.4);
+      og.addColorStop(0, "rgba(255, 240, 140, 0.95)");
+      og.addColorStop(0.5, "rgba(255, 196, 61, 0.35)");
+      og.addColorStop(1, "rgba(255, 196, 61, 0)");
+      ctx.fillStyle = og;
+      ctx.beginPath();
+      ctx.arc(o.x, oy, o.r * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#fff5b8";
+      ctx.beginPath();
+      ctx.arc(o.x, oy, o.r * 0.68, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Moving Void Vortex Hazards
+    for (const h of movingHazards) {
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.rotate(h.angle);
+
+      const hg = ctx.createRadialGradient(0, 0, 4, 0, 0, h.r * 1.9);
+      hg.addColorStop(0, "rgba(255, 76, 118, 0.7)");
+      hg.addColorStop(1, "rgba(255, 76, 118, 0)");
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(0, 0, h.r * 1.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#2b0d1f";
+      ctx.beginPath();
+      ctx.arc(0, 0, h.r * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#ff5c7c";
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * h.r * 0.55, Math.sin(a) * h.r * 0.55);
+        ctx.lineTo(Math.cos(a + 0.25) * h.r * 1.25, Math.sin(a + 0.25) * h.r * 1.25);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
   function drawWisps() {
     const egg = getEggCenter();
     for (const w of wisps) {
@@ -1849,6 +1988,7 @@
     if (mode === "playing" || mode === "hatching") {
       drawGuardian();
     }
+    drawLevel2Elements();
     drawWisps();
     drawEffects();
   }
@@ -1868,6 +2008,24 @@
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
 
+    // Check Level 2 collectible orbs first
+    if (state.level === 2 && !state.level2Done) {
+      for (let i = level2OrbsList.length - 1; i >= 0; i--) {
+        const o = level2OrbsList[i];
+        const oy = o.y + Math.sin(time * 2.4 + o.phase) * 10;
+        if (Math.hypot(x - o.x, y - oy) <= o.r * 1.9) {
+          level2OrbsList.splice(i, 1);
+          state.level2Orbs += 1;
+          state.essence += 15;
+          spawnParticles(o.x, oy, "#ffe066", 16, 150, 20);
+          spawnFloatingText(o.x, oy - 16, "Orb Collected! +15 ✨", "#ffe066");
+          playChime();
+          checkLevel2Complete();
+          return;
+        }
+      }
+    }
+
     // Check wisps first
     for (let i = wisps.length - 1; i >= 0; i--) {
       const w = wisps[i];
@@ -1876,16 +2034,7 @@
         state.essence += 12;
         state.banished += 1;
         state.hatch = Math.min(100, state.hatch + 2.5);
-        if (state.level1Step === 2) {
-          state.level1WispsDefeated += 1;
-          if (state.level1WispsDefeated >= 3) {
-            state.level1Step = 3;
-            state.essence += 35;
-            state.hatch = Math.min(100, state.hatch + 15);
-            showToast("Level 1 Complete! +35 Essence & +15% Hatch!");
-            playHatchFanfare();
-          }
-        }
+        registerEnemyDefeat();
         spawnParticles(w.x, w.y, "#74c0fc", 16, 160, 40);
         spawnFloatingText(w.x, w.y - 12, "Banished! +12 ✨", "#9bd1ff");
         playTone(760, 0.14, "sine", 0.06, 1180);
