@@ -95,6 +95,10 @@ html, body {
   transition: width 0.2s ease-out;
 }
 
+.bar-fill.health {
+  background: linear-gradient(90deg, #ff4f64, #59e3b5);
+}
+
 .bar-fill.warmth {
   background: linear-gradient(90deg, #ff4d2e, #ffb347);
 }

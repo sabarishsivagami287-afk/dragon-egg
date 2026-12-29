@@ -11,6 +11,8 @@
   const objectiveText = document.getElementById("objectiveText");
   const eggNameLabel = document.getElementById("eggNameLabel");
   const stageLabel = document.getElementById("stageLabel");
+  const healthBar = document.getElementById("healthBar");
+  const healthVal = document.getElementById("healthVal");
   const warmthBar = document.getElementById("warmthBar");
   const bondBar = document.getElementById("bondBar");
   const hatchBar = document.getElementById("hatchBar");
@@ -23,6 +25,8 @@
 
   const titleOverlay = document.getElementById("titleOverlay");
   const hatchOverlay = document.getElementById("hatchOverlay");
+  const gameOverOverlay = document.getElementById("gameOverOverlay");
+  const retryBtn = document.getElementById("retryBtn");
   const startBtn = document.getElementById("startBtn");
   const replayBtn = document.getElementById("replayBtn");
   const petDragonBtn = document.getElementById("petDragonBtn");
@@ -148,6 +152,7 @@
   let elapsedPlayTime = 0;
 
   const state = {
+    health: 100,
     warmth: 72,
     bond: 54,
     hatch: 0,
@@ -300,6 +305,7 @@
   }
 
   function resetGame() {
+    state.health = 100;
     state.warmth = 72;
     state.bond = 54;
     state.hatch = 0;
@@ -347,9 +353,17 @@
   }
 
   function updateHud() {
+    const hp = Math.max(0, Math.round(state.health));
     const w = Math.round(state.warmth);
     const b = Math.round(state.bond);
     const h = Math.min(100, Math.round(state.hatch));
+    healthBar.style.width = `${hp}%`;
+    healthVal.textContent = `${hp}%`;
+    healthBar.style.background = hp > 55
+      ? "linear-gradient(90deg, #2ecc9c, #7cf5c7)"
+      : hp > 28
+      ? "linear-gradient(90deg, #f59e0b, #fde047)"
+      : "linear-gradient(90deg, #e11d48, #ff6b81)";
     warmthBar.style.width = `${w}%`;
     bondBar.style.width = `${b}%`;
     hatchBar.style.width = `${h}%`;
@@ -384,6 +398,7 @@
     if (mode !== "playing" || state.cooldownWarm > 0) return;
     state.cooldownWarm = 0.7;
     state.warmth = Math.min(100, state.warmth + 16);
+    state.health = Math.min(100, state.health + 4);
     state.hatch = Math.min(100, state.hatch + 3.2);
     state.fireBoost = 1.0;
     state.eggWobbleVel += (Math.random() > 0.5 ? 1 : -1) * 4.5;
@@ -399,6 +414,7 @@
     if (mode !== "playing" || state.cooldownSing > 0) return;
     state.cooldownSing = 1.0;
     state.bond = Math.min(100, state.bond + 18);
+    state.health = Math.min(100, state.health + 6);
     state.hatch = Math.min(100, state.hatch + 3.8);
     state.runeWave = 1.0;
     state.eggScalePulse = 1.07;
@@ -882,14 +898,22 @@
 
         if (dist < egg.radiusX * 0.9) {
           const dmg = w.damage || 12;
+          const hpDmg = w.kind === "imp" ? 12 : 16;
+          state.health = Math.max(0, state.health - hpDmg);
           state.warmth = Math.max(0, state.warmth - dmg);
           state.bond = Math.max(0, state.bond - 6);
           state.eggWobbleVel += (dx > 0 ? 1 : -1) * 9;
           spawnParticles(w.x, w.y, w.kind === "imp" ? "#c084fc" : "#74c0fc", 14, 130, 40);
-          spawnFloatingText(egg.x, egg.y - 60, `${w.label || "Hit!"} -${dmg} Warmth`, w.kind === "imp" ? "#e5b8ff" : "#9bd1ff");
-          showToast(w.kind === "imp" ? "A Shadow Imp struck the egg!" : "A Frost Sprite chilled the nest!");
+          spawnFloatingText(egg.x, egg.y - 60, `${w.label || "Hit!"} -${hpDmg} HP`, "#ff6b81");
+          showToast(w.kind === "imp" ? "A Shadow Imp damaged the egg!" : "A Frost Sprite damaged the egg!");
           playTone(170, 0.25, "sine", 0.07, 90);
           wisps.splice(i, 1);
+          if (state.health <= 0 && mode === "playing") {
+            mode = "gameover";
+            hudBottom.classList.add("hidden");
+            objectivePill.classList.add("hidden");
+            gameOverOverlay.classList.remove("hidden");
+          }
         }
       }
 
@@ -1159,6 +1183,30 @@
     ctx.lineTo(cx + 18, baseY - 2);
     ctx.fill();
     ctx.restore();
+
+    // Visible floating egg health bar beneath the egg
+    if (mode === "playing" || mode === "hatching") {
+      const hpRatio = Math.max(0, Math.min(1, state.health / 100));
+      const bw = 112;
+      const bh = 9;
+      const bx = egg.x - bw / 2;
+      const by = egg.y + egg.radiusY + 34;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(10, 12, 26, 0.82)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = hpRatio > 0.55 ? "#59e3b5" : hpRatio > 0.28 ? "#fbbf24" : "#ff4f64";
+      ctx.beginPath();
+      ctx.roundRect(bx + 1.5, by + 1.5, Math.max(0, (bw - 3) * hpRatio), bh - 3, 4);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   function drawFantasyTree(x, baseY, scale, foliageColor, glowDotColor) {
@@ -1202,6 +1250,30 @@
       ctx.fill();
     });
     ctx.restore();
+
+    // Visible floating egg health bar beneath the egg
+    if (mode === "playing" || mode === "hatching") {
+      const hpRatio = Math.max(0, Math.min(1, state.health / 100));
+      const bw = 112;
+      const bh = 9;
+      const bx = egg.x - bw / 2;
+      const by = egg.y + egg.radiusY + 34;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(10, 12, 26, 0.82)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = hpRatio > 0.55 ? "#59e3b5" : hpRatio > 0.28 ? "#fbbf24" : "#ff4f64";
+      ctx.beginPath();
+      ctx.roundRect(bx + 1.5, by + 1.5, Math.max(0, (bw - 3) * hpRatio), bh - 3, 4);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   function drawFloatingCrystal(x, y, size, color) {
@@ -1227,6 +1299,30 @@
     ctx.closePath();
     ctx.fill();
     ctx.restore();
+
+    // Visible floating egg health bar beneath the egg
+    if (mode === "playing" || mode === "hatching") {
+      const hpRatio = Math.max(0, Math.min(1, state.health / 100));
+      const bw = 112;
+      const bh = 9;
+      const bx = egg.x - bw / 2;
+      const by = egg.y + egg.radiusY + 34;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(10, 12, 26, 0.82)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = hpRatio > 0.55 ? "#59e3b5" : hpRatio > 0.28 ? "#fbbf24" : "#ff4f64";
+      ctx.beginPath();
+      ctx.roundRect(bx + 1.5, by + 1.5, Math.max(0, (bw - 3) * hpRatio), bh - 3, 4);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   function drawAltarAndBraziers(egg) {
@@ -1303,6 +1399,30 @@
       ctx.stroke();
     }
     ctx.restore();
+
+    // Visible floating egg health bar beneath the egg
+    if (mode === "playing" || mode === "hatching") {
+      const hpRatio = Math.max(0, Math.min(1, state.health / 100));
+      const bw = 112;
+      const bh = 9;
+      const bx = egg.x - bw / 2;
+      const by = egg.y + egg.radiusY + 34;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(10, 12, 26, 0.82)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = hpRatio > 0.55 ? "#59e3b5" : hpRatio > 0.28 ? "#fbbf24" : "#ff4f64";
+      ctx.beginPath();
+      ctx.roundRect(bx + 1.5, by + 1.5, Math.max(0, (bw - 3) * hpRatio), bh - 3, 4);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   function drawObstacles() {
@@ -1390,6 +1510,30 @@
     ctx.arc(egg.x, egg.y, r, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
+
+    // Visible floating egg health bar beneath the egg
+    if (mode === "playing" || mode === "hatching") {
+      const hpRatio = Math.max(0, Math.min(1, state.health / 100));
+      const bw = 112;
+      const bh = 9;
+      const bx = egg.x - bw / 2;
+      const by = egg.y + egg.radiusY + 34;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(10, 12, 26, 0.82)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = hpRatio > 0.55 ? "#59e3b5" : hpRatio > 0.28 ? "#fbbf24" : "#ff4f64";
+      ctx.beginPath();
+      ctx.roundRect(bx + 1.5, by + 1.5, Math.max(0, (bw - 3) * hpRatio), bh - 3, 4);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   function drawEgg(egg) {
@@ -1597,6 +1741,30 @@
     }
 
     ctx.restore();
+
+    // Visible floating egg health bar beneath the egg
+    if (mode === "playing" || mode === "hatching") {
+      const hpRatio = Math.max(0, Math.min(1, state.health / 100));
+      const bw = 112;
+      const bh = 9;
+      const bx = egg.x - bw / 2;
+      const by = egg.y + egg.radiusY + 34;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(10, 12, 26, 0.82)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = hpRatio > 0.55 ? "#59e3b5" : hpRatio > 0.28 ? "#fbbf24" : "#ff4f64";
+      ctx.beginPath();
+      ctx.roundRect(bx + 1.5, by + 1.5, Math.max(0, (bw - 3) * hpRatio), bh - 3, 4);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   function drawBabyDragon(egg) {
@@ -1707,6 +1875,30 @@
     ctx.stroke();
 
     ctx.restore();
+
+    // Visible floating egg health bar beneath the egg
+    if (mode === "playing" || mode === "hatching") {
+      const hpRatio = Math.max(0, Math.min(1, state.health / 100));
+      const bw = 112;
+      const bh = 9;
+      const bx = egg.x - bw / 2;
+      const by = egg.y + egg.radiusY + 34;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(10, 12, 26, 0.82)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = hpRatio > 0.55 ? "#59e3b5" : hpRatio > 0.28 ? "#fbbf24" : "#ff4f64";
+      ctx.beginPath();
+      ctx.roundRect(bx + 1.5, by + 1.5, Math.max(0, (bw - 3) * hpRatio), bh - 3, 4);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   function drawGuardian() {
@@ -2211,6 +2403,17 @@
     objectivePill.classList.add("hidden");
     mode = "title";
     titleOverlay.classList.remove("hidden");
+  });
+
+  retryBtn.addEventListener("click", () => {
+    gameOverOverlay.classList.add("hidden");
+    resetGame();
+    mode = "playing";
+    hudTop.classList.remove("hidden");
+    hudBottom.classList.remove("hidden");
+    stageBanner.classList.remove("hidden");
+    objectivePill.classList.remove("hidden");
+    showToast("Level 1: Fly near both stone barriers to charge them!");
   });
 
   window.addEventListener("resize", resize);

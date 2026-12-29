@@ -13,6 +13,11 @@
     <!-- Top HUD -->
     <header class="hud-top hidden" id="hudTop">
       <div class="stat-pill">
+        <span class="stat-label">Health</span>
+        <div class="bar-track"><div class="bar-fill health" id="healthBar"></div></div>
+        <span class="stat-val" id="healthVal">100%</span>
+      </div>
+      <div class="stat-pill">
         <span class="stat-label">Warmth</span>
         <div class="bar-track"><div class="bar-fill warmth" id="warmthBar"></div></div>
         <span class="stat-val" id="warmthVal">70%</span>
@@ -118,6 +123,18 @@
           <button class="secondary-btn" id="petDragonBtn">Pet Hatchling</button>
           <button class="primary-btn" id="replayBtn">Raise Another Egg</button>
         </div>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section class="overlay hidden" id="gameOverOverlay">
+      <div class="panel">
+        <div class="eyebrow">Sanctuary Fallen</div>
+        <h2>The Egg Cracked Too Soon</h2>
+        <p class="subtitle">
+          Incoming enemies drained the dragon egg's health. Protect the nest and try again!
+        </p>
+        <button class="primary-btn" id="retryBtn">Try Again</button>
       </div>
     </section>
   </div>
