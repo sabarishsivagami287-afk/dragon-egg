@@ -143,6 +143,41 @@
     });
   }
 
+  // Gentle procedural fantasy background music (harp arpeggio + soft pad)
+  let musicTimer = null;
+  let musicStep = 0;
+  const FANTASY_MELODY = [
+    261.63, 329.63, 392.0, 523.25, 392.0, 329.63,
+    293.66, 349.23, 440.0, 587.33, 440.0, 349.23,
+    220.0, 261.63, 329.63, 440.0, 329.63, 261.63,
+    196.0, 246.94, 392.0, 493.88, 392.0, 293.66,
+  ];
+  const PAD_BASS = [130.81, 146.83, 110.0, 98.0];
+
+  function startMusic() {
+    if (musicTimer || muted) return;
+    ensureAudio();
+    musicTimer = setInterval(() => {
+      if (muted) return;
+      const ac = ensureAudio();
+      if (!ac) return;
+      const freq = FANTASY_MELODY[musicStep % FANTASY_MELODY.length];
+      playTone(freq, 0.72, "triangle", 0.032);
+      if (musicStep % 6 === 0) {
+        const bass = PAD_BASS[Math.floor(musicStep / 6) % PAD_BASS.length];
+        playTone(bass, 2.2, "sine", 0.028);
+      }
+      musicStep += 1;
+    }, 360);
+  }
+
+  function stopMusic() {
+    if (musicTimer) {
+      clearInterval(musicTimer);
+      musicTimer = null;
+    }
+  }
+
   // Game state
   let width = 1280;
   let height = 720;
@@ -2532,6 +2567,11 @@
   muteBtn.addEventListener("click", () => {
     muted = !muted;
     muteBtn.textContent = muted ? "🔇" : "🔊";
+    if (muted) {
+      stopMusic();
+    } else if (mode === "playing" || mode === "hatching") {
+      startMusic();
+    }
   });
 
   eggChoices.forEach((btn) => {
@@ -2544,6 +2584,7 @@
 
   startBtn.addEventListener("click", () => {
     ensureAudio();
+    startMusic();
     resetGame();
     mode = "playing";
     titleOverlay.classList.add("hidden");
