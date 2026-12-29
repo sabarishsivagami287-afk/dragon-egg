@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Embernest — Dragon Egg Sanctuary</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top HUD -->
+    <header class="hud-top hidden" id="hudTop">
+      <div class="stat-pill">
+        <span class="stat-label">Warmth</span>
+        <div class="bar-track"><div class="bar-fill warmth" id="warmthBar"></div></div>
+        <span class="stat-val" id="warmthVal">70%</span>
+      </div>
+      <div class="stat-pill">
+        <span class="stat-label">Bond</span>
+        <div class="bar-track"><div class="bar-fill bond" id="bondBar"></div></div>
+        <span class="stat-val" id="bondVal">50%</span>
+      </div>
+      <div class="stat-pill hatch-pill">
+        <span class="stat-label">Hatch</span>
+        <div class="bar-track"><div class="bar-fill hatch" id="hatchBar"></div></div>
+        <span class="stat-val" id="hatchVal">0%</span>
+      </div>
+      <div class="hud-badges">
+        <div class="badge" id="essenceBadge">✨ 0</div>
+        <button class="icon-btn" id="muteBtn" title="Toggle Sound">🔊</button>
+      </div>
+    </header>
+
+    <!-- Stage Banner -->
+    <div class="stage-banner hidden" id="stageBanner">
+      <span id="eggNameLabel">Ember Egg</span>
+      <span class="dot">•</span>
+      <span id="stageLabel">Dormant</span>
+    </div>
+
+    <!-- Bottom Action Bar -->
+    <footer class="hud-bottom hidden" id="hudBottom">
+      <button class="action-btn" id="btnWarm" data-key="1">
+        <span class="btn-icon">🔥</span>
+        <span class="btn-text">Stoke Fire</span>
+        <span class="btn-key">1</span>
+      </button>
+      <button class="action-btn" id="btnSing" data-key="2">
+        <span class="btn-icon">🎵</span>
+        <span class="btn-text">Sing Rune</span>
+        <span class="btn-key">2</span>
+      </button>
+      <button class="action-btn" id="btnPolish" data-key="3">
+        <span class="btn-icon">✨</span>
+        <span class="btn-text">Polish Egg</span>
+        <span class="btn-key">3</span>
+      </button>
+    </footer>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast"></div>
+
+    <!-- Title Overlay -->
+    <section class="overlay" id="titleOverlay">
+      <div class="panel title-panel">
+        <div class="eyebrow">2D Fantasy Sanctuary</div>
+        <h1>Embernest</h1>
+        <p class="subtitle">
+          Tend a mythical dragon egg beneath the starlit ruins. Keep it warm, sing ancient runes,
+          polish its scales, and banish swooping frost wisps until it hatches.
+        </p>
+
+        <div class="egg-picker" id="eggPicker">
+          <button class="egg-choice selected" data-element="ember">
+            <span class="swatch swatch-ember"></span>
+            <strong>Ember</strong>
+            <small>Fiery & Bold</small>
+          </button>
+          <button class="egg-choice" data-element="frost">
+            <span class="swatch swatch-frost"></span>
+            <strong>Frost</strong>
+            <small>Calm & Radiant</small>
+          </button>
+          <button class="egg-choice" data-element="storm">
+            <span class="swatch swatch-storm"></span>
+            <strong>Storm</strong>
+            <small>Swift & Arcane</small>
+          </button>
+        </div>
+
+        <button class="primary-btn" id="startBtn">Begin Incubation</button>
+        <p class="hint">Tip: Click the egg directly to tap it, and click shadow wisps to banish them!</p>
+      </div>
+    </section>
+
+    <!-- Hatch Reveal Overlay -->
+    <section class="overlay hidden" id="hatchOverlay">
+      <div class="panel hatch-panel">
+        <div class="eyebrow">The Shell Breaks!</div>
+        <h2 id="hatchTitle">A Baby Ember Dragon!</h2>
+        <p class="subtitle" id="hatchSubtitle">
+          It blinks up at you with warm golden eyes and lets out a tiny puff of sparks.
+        </p>
+        <div class="hatch-stats">
+          <div><strong id="finalTime">0:00</strong><span>Incubation Time</span></div>
+          <div><strong id="finalEssence">0</strong><span>Essence Gathered</span></div>
+          <div><strong id="finalBanished">0</strong><span>Wisps Banished</span></div>
+        </div>
+        <div class="hatch-actions">
+          <button class="secondary-btn" id="petDragonBtn">Pet Hatchling</button>
+          <button class="primary-btn" id="replayBtn">Raise Another Egg</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
