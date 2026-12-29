@@ -182,6 +182,9 @@
     hazardHitCooldown: 0,
     timeLeft: 120,
     score: 0,
+    powerUpTimer: 9.0,
+    shieldTimer: 0,
+    freezeTimer: 0,
   };
 
   // Ambient stars, fireflies, particles, wisps, shell shards
@@ -195,6 +198,7 @@
   let obstacles = [];
   let movingHazards = [];
   let level2OrbsList = [];
+  let powerUps = [];
   let toastTimer = null;
 
   const guardian = {
@@ -336,6 +340,9 @@
     state.hazardHitCooldown = 0;
     state.timeLeft = 120;
     state.score = 0;
+    state.powerUpTimer = 8.5;
+    state.shieldTimer = 0;
+    state.freezeTimer = 0;
     elapsedPlayTime = 0;
     wisps = [];
     shards = [];
@@ -344,6 +351,7 @@
     guardianBolts = [];
     movingHazards = [];
     level2OrbsList = [];
+    powerUps = [];
     buildObstacles();
     const egg = getEggCenter();
     guardian.x = egg.x - 160;
@@ -584,6 +592,28 @@
     }
   }
 
+  function activatePowerUp(p, py) {
+    state.score += 75;
+    if (p.kind === "shield") {
+      state.shieldTimer = 8.0;
+      spawnParticles(p.x, py, "#7ae8ff", 18, 160, 20);
+      spawnFloatingText(p.x, py - 18, "Aegis Shield (8s)!", "#8ce8ff");
+      showToast("Aegis Shield activated around the dragon egg!");
+    } else if (p.kind === "heal") {
+      state.health = Math.min(100, state.health + 25);
+      state.warmth = Math.min(100, state.warmth + 20);
+      spawnParticles(p.x, py, "#59e3b5", 18, 160, 20);
+      spawnFloatingText(p.x, py - 18, "+25 HP & +20 Warmth!", "#7cf5c7");
+      showToast("Phoenix Heal restored the dragon egg!");
+    } else {
+      state.freezeTimer = 5.0;
+      spawnParticles(p.x, py, "#d0a2ff", 18, 160, 20);
+      spawnFloatingText(p.x, py - 18, "Time Freeze (5s)!", "#e0c2ff");
+      showToast("Enemies & hazards frozen for 5 seconds!");
+    }
+    playChime();
+  }
+
   function checkHatch() {
     if (mode === "playing" && state.hatch >= 100) {
       state.hatch = 100;
@@ -810,13 +840,44 @@
         if (hit || b.life <= 0) guardianBolts.splice(i, 1);
       }
 
+      // Magical Power-Ups spawning & timers
+      state.shieldTimer = Math.max(0, state.shieldTimer - dt);
+      state.freezeTimer = Math.max(0, state.freezeTimer - dt);
+      state.powerUpTimer -= dt;
+      if (state.powerUpTimer <= 0 && powerUps.length < 2) {
+        const types = ["shield", "heal", "freeze"];
+        const kind = types[Math.floor(Math.random() * types.length)];
+        powerUps.push({
+          x: width * (0.18 + Math.random() * 0.64),
+          y: height * (0.2 + Math.random() * 0.28),
+          r: 18,
+          kind,
+          life: 14,
+          phase: Math.random() * Math.PI * 2,
+        });
+        state.powerUpTimer = 11 + Math.random() * 5;
+      }
+
+      for (let i = powerUps.length - 1; i >= 0; i--) {
+        const p = powerUps[i];
+        p.life -= dt;
+        const py = p.y + Math.sin(time * 3 + p.phase) * 9;
+        if (Math.hypot(guardian.x - p.x, guardian.y - py) < p.r + 28) {
+          activatePowerUp(p, py);
+          powerUps.splice(i, 1);
+          continue;
+        }
+        if (p.life <= 0) powerUps.splice(i, 1);
+      }
+
       // Level 2: Update moving hazards & simultaneous target orbs
       if (state.level === 2 && !state.level2Done) {
         state.hazardHitCooldown = Math.max(0, state.hazardHitCooldown - dt);
+        const moveDt = state.freezeTimer > 0 ? 0 : dt;
         for (const h of movingHazards) {
-          h.angle += dt * (h.difficulty === "hard" ? 7.5 : h.difficulty === "medium" ? 6.0 : 4.8);
+          h.angle += moveDt * (h.difficulty === "hard" ? 7.5 : h.difficulty === "medium" ? 6.0 : 4.8);
           if (h.pattern === "horizontal") {
-            h.x += h.vx * dt;
+            h.x += h.vx * moveDt;
             if (h.x < 60) {
               h.x = 60;
               h.vx = Math.abs(h.vx);
@@ -825,8 +886,8 @@
               h.vx = -Math.abs(h.vx);
             }
           } else if (h.pattern === "wave") {
-            h.phase += dt * h.freq;
-            h.x += h.vx * dt;
+            h.phase += moveDt * h.freq;
+            h.x += h.vx * moveDt;
             h.y = h.baseY + Math.sin(h.phase) * h.amp;
             if (h.x < 60) {
               h.x = 60;
@@ -836,7 +897,7 @@
               h.vx = -Math.abs(h.vx);
             }
           } else if (h.pattern === "orbit") {
-            h.phase += dt * h.orbitSpeed;
+            h.phase += moveDt * h.orbitSpeed;
             h.x = h.centerX + Math.cos(h.phase) * h.orbitR;
             h.y = h.centerY + Math.sin(h.phase) * (h.orbitR * 0.62);
           }
@@ -873,12 +934,25 @@
 
       for (let i = wisps.length - 1; i >= 0; i--) {
         const w = wisps[i];
-        w.wobble += dt * 4;
+        const enemyDt = state.freezeTimer > 0 ? dt * 0.08 : dt;
+        w.wobble += enemyDt * 4;
         const dx = egg.x - w.x;
         const dy = egg.y - w.y;
         const dist = Math.hypot(dx, dy) || 1;
-        w.x += (dx / dist) * w.speed * dt;
-        w.y += (dy / dist) * w.speed * dt + Math.sin(w.wobble) * 20 * dt;
+        w.x += (dx / dist) * w.speed * enemyDt;
+        w.y += (dy / dist) * w.speed * enemyDt + Math.sin(w.wobble) * 20 * enemyDt;
+
+        // Aegis Shield auto-vaporizes enemies near the egg
+        if (state.shieldTimer > 0 && dist < egg.radiusY * 1.28) {
+          spawnParticles(w.x, w.y, "#7ae8ff", 16, 155, 30);
+          spawnFloatingText(w.x, w.y - 12, "Shield Blocked! +80", "#8ce8ff");
+          state.score += 80;
+          state.banished += 1;
+          registerEnemyDefeat();
+          playTone(760, 0.12, "sine", 0.05, 1120);
+          wisps.splice(i, 1);
+          continue;
+        }
 
         // Collision: Player (Dragon Guardian) vs Dangerous Object (Frost Wisp)
         const gDist = Math.hypot(guardian.x - w.x, guardian.y - w.y);
@@ -2098,6 +2172,55 @@
     }
   }
 
+  function drawPowerUps(egg) {
+    // Shimmering Aegis Shield dome around the egg when active
+    if (state.shieldTimer > 0 && (mode === "playing" || mode === "hatching")) {
+      const pulse = 0.72 + 0.25 * Math.sin(time * 6);
+      ctx.save();
+      ctx.strokeStyle = `rgba(122, 232, 255, ${pulse.toFixed(2)})`;
+      ctx.fillStyle = "rgba(122, 232, 255, 0.12)";
+      ctx.lineWidth = 3.5;
+      ctx.shadowColor = "#7ae8ff";
+      ctx.shadowBlur = 18;
+      ctx.beginPath();
+      ctx.arc(egg.x, egg.y - 4, egg.radiusY * 1.26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (const p of powerUps) {
+      const py = p.y + Math.sin(time * 3 + p.phase) * 9;
+      const color = p.kind === "shield" ? "#7ae8ff" : p.kind === "heal" ? "#59e3b5" : "#c084fc";
+      const icon = p.kind === "shield" ? "🛡️" : p.kind === "heal" ? "💚" : "❄️";
+
+      ctx.save();
+      const g = ctx.createRadialGradient(p.x, py, 3, p.x, py, p.r * 2.2);
+      g.addColorStop(0, color);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = 0.6;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(p.x, py, p.r * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "rgba(16, 20, 40, 0.85)";
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(p.x, py, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = "16px 'Segoe UI Emoji', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(icon, p.x, py + 1);
+      ctx.restore();
+    }
+  }
+
   function drawWisps() {
     const egg = getEggCenter();
     for (const w of wisps) {
@@ -2273,6 +2396,7 @@
       drawGuardian();
     }
     drawLevel2Elements();
+    drawPowerUps(egg);
     drawWisps();
     drawEffects();
   }
@@ -2291,6 +2415,17 @@
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
+
+    // Check magical power-ups first
+    for (let i = powerUps.length - 1; i >= 0; i--) {
+      const p = powerUps[i];
+      const py = p.y + Math.sin(time * 3 + p.phase) * 9;
+      if (Math.hypot(x - p.x, y - py) <= p.r * 1.8) {
+        activatePowerUp(p, py);
+        powerUps.splice(i, 1);
+        return;
+      }
+    }
 
     // Check Level 2 collectible orbs first
     if (state.level === 2 && !state.level2Done) {
