@@ -468,8 +468,50 @@
     state.level2Done = false;
     state.hazardHitCooldown = 0;
     movingHazards = [
-      { x: width * 0.25, y: height * 0.28, vx: 135, r: 24, angle: 0 },
-      { x: width * 0.75, y: height * 0.42, vx: -155, r: 22, angle: 0 },
+      // Easy: Horizontal Void Saw
+      {
+        pattern: "horizontal",
+        difficulty: "easy",
+        x: width * 0.22,
+        y: height * 0.26,
+        vx: 140,
+        r: 22,
+        angle: 0,
+        damage: 8,
+        color: "#ff5c7c",
+      },
+      // Medium: Sine-Wave Ember Hazard
+      {
+        pattern: "wave",
+        difficulty: "medium",
+        x: width * 0.78,
+        baseY: height * 0.39,
+        y: height * 0.39,
+        vx: -175,
+        amp: 48,
+        freq: 3.1,
+        phase: 0,
+        r: 23,
+        angle: 0,
+        damage: 11,
+        color: "#ff9f43",
+      },
+      // Hard: Orbital Arcane Spinner
+      {
+        pattern: "orbit",
+        difficulty: "hard",
+        centerX: width * 0.5,
+        centerY: height * 0.31,
+        orbitR: Math.min(115, width * 0.12),
+        orbitSpeed: 2.35,
+        phase: 0,
+        x: width * 0.5,
+        y: height * 0.31,
+        r: 25,
+        angle: 0,
+        damage: 14,
+        color: "#c084fc",
+      },
     ];
     level2OrbsList = [];
     for (let i = 0; i < 3; i++) {
@@ -730,25 +772,44 @@
       if (state.level === 2 && !state.level2Done) {
         state.hazardHitCooldown = Math.max(0, state.hazardHitCooldown - dt);
         for (const h of movingHazards) {
-          h.x += h.vx * dt;
-          h.angle += dt * 5.2;
-          if (h.x < 60) {
-            h.x = 60;
-            h.vx = Math.abs(h.vx);
-          } else if (h.x > width - 60) {
-            h.x = width - 60;
-            h.vx = -Math.abs(h.vx);
+          h.angle += dt * (h.difficulty === "hard" ? 7.5 : h.difficulty === "medium" ? 6.0 : 4.8);
+          if (h.pattern === "horizontal") {
+            h.x += h.vx * dt;
+            if (h.x < 60) {
+              h.x = 60;
+              h.vx = Math.abs(h.vx);
+            } else if (h.x > width - 60) {
+              h.x = width - 60;
+              h.vx = -Math.abs(h.vx);
+            }
+          } else if (h.pattern === "wave") {
+            h.phase += dt * h.freq;
+            h.x += h.vx * dt;
+            h.y = h.baseY + Math.sin(h.phase) * h.amp;
+            if (h.x < 60) {
+              h.x = 60;
+              h.vx = Math.abs(h.vx);
+            } else if (h.x > width - 60) {
+              h.x = width - 60;
+              h.vx = -Math.abs(h.vx);
+            }
+          } else if (h.pattern === "orbit") {
+            h.phase += dt * h.orbitSpeed;
+            h.x = h.centerX + Math.cos(h.phase) * h.orbitR;
+            h.y = h.centerY + Math.sin(h.phase) * (h.orbitR * 0.62);
           }
+
           const hd = Math.hypot(guardian.x - h.x, guardian.y - h.y);
           if (hd < h.r + 22 && state.hazardHitCooldown <= 0) {
+            const dmg = h.damage || 8;
             state.hazardHitCooldown = 1.1;
-            state.warmth = Math.max(0, state.warmth - 8);
+            state.warmth = Math.max(0, state.warmth - dmg);
             const nx = (guardian.x - h.x) / (hd || 1);
             const ny = (guardian.y - h.y) / (hd || 1);
-            guardian.vx = nx * 240;
-            guardian.vy = ny * 240;
-            spawnParticles(guardian.x, guardian.y, "#ff5c7c", 14, 140, 40);
-            spawnFloatingText(guardian.x, guardian.y - 26, "Hazard! -8 Warmth", "#ff8da3");
+            guardian.vx = nx * 260;
+            guardian.vy = ny * 260;
+            spawnParticles(guardian.x, guardian.y, h.color || "#ff5c7c", 16, 150, 40);
+            spawnFloatingText(guardian.x, guardian.y - 26, `-${dmg} Warmth`, h.color || "#ff8da3");
             playTone(150, 0.2, "sawtooth", 0.06, 80);
           }
         }
@@ -1782,32 +1843,36 @@
       ctx.fill();
     }
 
-    // Moving Void Vortex Hazards
+    // Dynamic Obstacles (horizontal, sine-wave, and orbital patterns)
     for (const h of movingHazards) {
+      const col = h.color || "#ff5c7c";
+      const blades = h.difficulty === "hard" ? 8 : h.difficulty === "medium" ? 6 : 5;
       ctx.save();
       ctx.translate(h.x, h.y);
       ctx.rotate(h.angle);
 
       const hg = ctx.createRadialGradient(0, 0, 4, 0, 0, h.r * 1.9);
-      hg.addColorStop(0, "rgba(255, 76, 118, 0.7)");
-      hg.addColorStop(1, "rgba(255, 76, 118, 0)");
+      hg.addColorStop(0, col);
+      hg.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.globalAlpha = 0.55;
       ctx.fillStyle = hg;
       ctx.beginPath();
       ctx.arc(0, 0, h.r * 1.9, 0, Math.PI * 2);
       ctx.fill();
+      ctx.globalAlpha = 1;
 
-      ctx.fillStyle = "#2b0d1f";
+      ctx.fillStyle = "#1b1024";
       ctx.beginPath();
       ctx.arc(0, 0, h.r * 0.65, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = "#ff5c7c";
+      ctx.strokeStyle = col;
       ctx.lineWidth = 3;
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
+      for (let i = 0; i < blades; i++) {
+        const a = (i / blades) * Math.PI * 2;
         ctx.beginPath();
         ctx.moveTo(Math.cos(a) * h.r * 0.55, Math.sin(a) * h.r * 0.55);
-        ctx.lineTo(Math.cos(a + 0.25) * h.r * 1.25, Math.sin(a + 0.25) * h.r * 1.25);
+        ctx.lineTo(Math.cos(a + 0.28) * h.r * 1.28, Math.sin(a + 0.28) * h.r * 1.28);
         ctx.stroke();
       }
       ctx.restore();
