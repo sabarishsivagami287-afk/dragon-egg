@@ -299,26 +299,38 @@
     const egg = getEggCenter();
     const gy = egg.y + egg.radiusY * 0.88;
     obstacles = [
-      // Left & right mossy sanctuary rocks
+      // Inner left & right mossy sanctuary rocks
       { type: "rock", x: egg.x - 230, y: gy + 18, r: 30 },
       { type: "rock", x: egg.x + 235, y: gy + 20, r: 32 },
       { type: "rock", x: egg.x - 165, y: gy + 44, r: 20 },
       { type: "rock", x: egg.x + 170, y: gy + 42, r: 22 },
 
+      // Extra lower/outer rocks framing the center egg
+      { type: "rock", x: egg.x - 320, y: gy + 36, r: 26 },
+      { type: "rock", x: egg.x + 325, y: gy + 36, r: 26 },
+      { type: "rock", x: egg.x - 115, y: gy + 64, r: 16 },
+      { type: "rock", x: egg.x + 115, y: gy + 64, r: 16 },
+
       // Protective runed stone barriers flanking the nest
       { type: "barrier", x: egg.x - 195, y: gy - 54, r: 24, w: 30, h: 72, charged: false },
       { type: "barrier", x: egg.x + 195, y: gy - 54, r: 24, w: 30, h: 72, charged: false },
 
+      // Upper-side sanctuary pillar rocks
+      { type: "rock", x: egg.x - 270, y: egg.y - 35, r: 20 },
+      { type: "rock", x: egg.x + 270, y: egg.y - 35, r: 20 },
+
       // Outer sanctuary mini-trees framing the egg
       { type: "tree", x: egg.x - 285, y: gy + 6, r: 28 },
       { type: "tree", x: egg.x + 290, y: gy + 6, r: 28 },
+      { type: "tree", x: egg.x - 365, y: gy + 12, r: 26 },
+      { type: "tree", x: egg.x + 370, y: gy + 12, r: 26 },
     ];
   }
 
   function getEggCenter() {
     return {
       x: width * 0.5,
-      y: height * 0.57,
+      y: height * 0.5,
       radiusX: Math.min(76, Math.max(54, width * 0.068)),
       radiusY: Math.min(98, Math.max(70, width * 0.088)),
     };
