@@ -26,6 +26,14 @@
   const toastEl = document.getElementById("toast");
 
   const titleOverlay = document.getElementById("titleOverlay");
+  const instructionsOverlay = document.getElementById("instructionsOverlay");
+  const settingsOverlay = document.getElementById("settingsOverlay");
+  const instructionsBtn = document.getElementById("instructionsBtn");
+  const settingsBtn = document.getElementById("settingsBtn");
+  const closeInstructionsBtn = document.getElementById("closeInstructionsBtn");
+  const closeSettingsBtn = document.getElementById("closeSettingsBtn");
+  const settingsMuteBtn = document.getElementById("settingsMuteBtn");
+  const difficultySelect = document.getElementById("difficultySelect");
   const hatchOverlay = document.getElementById("hatchOverlay");
   const gameOverOverlay = document.getElementById("gameOverOverlay");
   const retryBtn = document.getElementById("retryBtn");
@@ -2567,12 +2575,48 @@
   muteBtn.addEventListener("click", () => {
     muted = !muted;
     muteBtn.textContent = muted ? "🔇" : "🔊";
+    if (settingsMuteBtn) settingsMuteBtn.textContent = muted ? "Off 🔇" : "On 🔊";
     if (muted) {
       stopMusic();
     } else if (mode === "playing" || mode === "hatching") {
       startMusic();
     }
   });
+
+  if (instructionsBtn) {
+    instructionsBtn.addEventListener("click", () => {
+      titleOverlay.classList.add("hidden");
+      instructionsOverlay.classList.remove("hidden");
+    });
+  }
+  if (closeInstructionsBtn) {
+    closeInstructionsBtn.addEventListener("click", () => {
+      instructionsOverlay.classList.add("hidden");
+      titleOverlay.classList.remove("hidden");
+    });
+  }
+  if (settingsBtn) {
+    settingsBtn.addEventListener("click", () => {
+      titleOverlay.classList.add("hidden");
+      settingsOverlay.classList.remove("hidden");
+    });
+  }
+  if (closeSettingsBtn) {
+    closeSettingsBtn.addEventListener("click", () => {
+      settingsOverlay.classList.add("hidden");
+      titleOverlay.classList.remove("hidden");
+    });
+  }
+  if (settingsMuteBtn) {
+    settingsMuteBtn.addEventListener("click", () => {
+      muteBtn.click();
+    });
+  }
+  if (difficultySelect) {
+    difficultySelect.addEventListener("change", () => {
+      showToast(`Difficulty set to ${difficultySelect.value}`);
+    });
+  }
 
   eggChoices.forEach((btn) => {
     btn.addEventListener("click", () => {

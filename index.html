@@ -103,8 +103,52 @@
           </button>
         </div>
 
-        <button class="primary-btn" id="startBtn">Begin Incubation</button>
+        <div class="menu-actions">
+          <button class="primary-btn" id="startBtn">Play</button>
+          <button class="secondary-btn" id="instructionsBtn">Instructions</button>
+          <button class="secondary-btn" id="settingsBtn">Settings</button>
+        </div>
         <p class="hint">WASD / Arrows: Move Guardian • Space: Blast • 1–3: Care • Click Wisps &amp; Egg</p>
+      </div>
+    </section>
+
+    <!-- Instructions Overlay -->
+    <section class="overlay hidden" id="instructionsOverlay">
+      <div class="panel">
+        <div class="eyebrow">How to Play</div>
+        <h2>Sanctuary Guide</h2>
+        <div class="guide-list">
+          <div><strong>WASD / Arrow Keys</strong> — Fly the Dragon Guardian around the nest.</div>
+          <div><strong>Spacebar</strong> — Fire an elemental blast toward the nearest enemy.</div>
+          <div><strong>Keys 1 / 2 / 3</strong> — Stoke Fire, Sing Rune, and Polish Egg.</div>
+          <div><strong>Level 1</strong> — Charge both stone barriers, then banish 3 enemies.</div>
+          <div><strong>Level 2</strong> — Banish 4 enemies &amp; collect 3 orbs while dodging hazards.</div>
+          <div><strong>Power-Ups</strong> — 🛡️ Aegis Shield • 💚 Phoenix Heal • ❄️ Time Freeze.</div>
+        </div>
+        <button class="primary-btn" id="closeInstructionsBtn">Back to Menu</button>
+      </div>
+    </section>
+
+    <!-- Settings Overlay -->
+    <section class="overlay hidden" id="settingsOverlay">
+      <div class="panel">
+        <div class="eyebrow">Preferences</div>
+        <h2>Settings</h2>
+        <div class="settings-list">
+          <label class="setting-row">
+            <span>Sound &amp; Music</span>
+            <button class="secondary-btn" id="settingsMuteBtn" type="button">On 🔊</button>
+          </label>
+          <label class="setting-row">
+            <span>Difficulty</span>
+            <select id="difficultySelect" class="setting-select">
+              <option value="easy">Easy</option>
+              <option value="normal" selected>Normal</option>
+              <option value="hard">Hard</option>
+            </select>
+          </label>
+        </div>
+        <button class="primary-btn" id="closeSettingsBtn">Save &amp; Back</button>
       </div>
     </section>
 
