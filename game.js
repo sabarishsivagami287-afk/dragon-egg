@@ -23,6 +23,11 @@
   const scoreBadge = document.getElementById("scoreBadge");
   const essenceBadge = document.getElementById("essenceBadge");
   const muteBtn = document.getElementById("muteBtn");
+  const pauseBtn = document.getElementById("pauseBtn");
+  const pauseOverlay = document.getElementById("pauseOverlay");
+  const resumeBtn = document.getElementById("resumeBtn");
+  const restartBtn = document.getElementById("restartBtn");
+  const pauseMenuBtn = document.getElementById("pauseMenuBtn");
   const toastEl = document.getElementById("toast");
 
   const titleOverlay = document.getElementById("titleOverlay");
@@ -2552,6 +2557,10 @@
     if (e.key === "1") actionWarm();
     if (e.key === "2") actionSing();
     if (e.key === "3") actionPolish();
+    if (e.key === "Escape" || key === "p") {
+      togglePause();
+      return;
+    }
     if (e.key === " " && mode === "playing") {
       // Aim at nearest wisp if any, otherwise shoot straight ahead
       let nearest = null;
@@ -2582,6 +2591,43 @@
       startMusic();
     }
   });
+
+  function togglePause() {
+    if (mode === "playing") {
+      mode = "paused";
+      pauseOverlay.classList.remove("hidden");
+      pauseBtn.textContent = "▶";
+    } else if (mode === "paused") {
+      mode = "playing";
+      pauseOverlay.classList.add("hidden");
+      pauseBtn.textContent = "⏸";
+    }
+  }
+
+  if (pauseBtn) pauseBtn.addEventListener("click", togglePause);
+  if (resumeBtn) resumeBtn.addEventListener("click", togglePause);
+  if (restartBtn) {
+    restartBtn.addEventListener("click", () => {
+      pauseOverlay.classList.add("hidden");
+      pauseBtn.textContent = "⏸";
+      resetGame();
+      mode = "playing";
+      startMusic();
+      showToast("Game restarted! Level 1 ready.");
+    });
+  }
+  if (pauseMenuBtn) {
+    pauseMenuBtn.addEventListener("click", () => {
+      pauseOverlay.classList.add("hidden");
+      pauseBtn.textContent = "⏸";
+      hudTop.classList.add("hidden");
+      hudBottom.classList.add("hidden");
+      stageBanner.classList.add("hidden");
+      objectivePill.classList.add("hidden");
+      mode = "title";
+      titleOverlay.classList.remove("hidden");
+    });
+  }
 
   if (instructionsBtn) {
     instructionsBtn.addEventListener("click", () => {

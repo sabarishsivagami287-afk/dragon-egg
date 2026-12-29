@@ -36,6 +36,7 @@
         <div class="badge" id="timerBadge">⏱ 2:00</div>
         <div class="badge" id="scoreBadge">🏆 0</div>
         <div class="badge" id="essenceBadge">✨ 0</div>
+        <button class="icon-btn" id="pauseBtn" title="Pause Game (P / Esc)">⏸</button>
         <button class="icon-btn" id="muteBtn" title="Toggle Sound">🔊</button>
       </div>
     </header>
@@ -181,6 +182,20 @@
           Incoming enemies drained the dragon egg's health. Protect the nest and try again!
         </p>
         <button class="primary-btn" id="retryBtn">Try Again</button>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section class="overlay hidden" id="pauseOverlay">
+      <div class="panel">
+        <div class="eyebrow">Game Paused</div>
+        <h2>Sanctuary Paused</h2>
+        <p class="subtitle">Take a breather—your dragon egg is safe while paused.</p>
+        <div class="menu-actions">
+          <button class="primary-btn" id="resumeBtn">Resume</button>
+          <button class="secondary-btn" id="restartBtn">Restart</button>
+          <button class="secondary-btn" id="pauseMenuBtn">Main Menu</button>
+        </div>
       </div>
     </section>
   </div>
