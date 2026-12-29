@@ -153,10 +153,11 @@
       </div>
     </section>
 
-    <!-- Hatch Reveal Overlay -->
+    <!-- Hatch Reveal Overlay (Winning Screen) -->
     <section class="overlay hidden" id="hatchOverlay">
       <div class="panel hatch-panel">
-        <div class="eyebrow">The Shell Breaks!</div>
+        <div class="result-icon">🐉</div>
+        <div class="eyebrow">Victory — The Shell Breaks!</div>
         <h2 id="hatchTitle">A Baby Ember Dragon!</h2>
         <p class="subtitle" id="hatchSubtitle">
           It blinks up at you with warm golden eyes and lets out a tiny puff of sparks.
@@ -173,13 +174,14 @@
       </div>
     </section>
 
-    <!-- Game Over Overlay -->
+    <!-- Game Over Overlay (Losing Screen) -->
     <section class="overlay hidden" id="gameOverOverlay">
-      <div class="panel">
-        <div class="eyebrow">Sanctuary Fallen</div>
+      <div class="panel lose-panel">
+        <div class="result-icon">💔</div>
+        <div class="eyebrow">Defeat — Sanctuary Fallen</div>
         <h2>The Egg Cracked Too Soon</h2>
         <p class="subtitle">
-          Incoming enemies drained the dragon egg's health. Protect the nest and try again!
+          Incoming enemies drained the dragon egg's health or time ran out. Guard the nest and try again!
         </p>
         <button class="primary-btn" id="retryBtn">Try Again</button>
       </div>
