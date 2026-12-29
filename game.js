@@ -926,92 +926,208 @@
 
   function drawEgg(egg) {
     const el = ELEMENTS[selectedElement];
+    const hatchRatio = state.hatch / 100;
+    const heartbeat = Math.pow(Math.max(0, Math.sin(time * (2.6 + hatchRatio * 4.5))), 4);
+    const breathScale = 1 + Math.sin(time * 2.2) * 0.018 + heartbeat * (0.025 + hatchRatio * 0.02);
+    const hoverY = Math.sin(time * 2.0) * (3 + hatchRatio * 3.5);
+
     ctx.save();
-    ctx.translate(egg.x, egg.y + egg.radiusY * 0.72);
+    ctx.translate(egg.x, egg.y + egg.radiusY * 0.72 + hoverY);
     ctx.rotate(state.eggWobble * 0.08);
-    ctx.scale(state.eggScalePulse, 2 - state.eggScalePulse);
+    ctx.scale(state.eggScalePulse * breathScale, (2 - state.eggScalePulse) * breathScale);
     ctx.translate(0, -egg.radiusY * 0.72);
 
-    // Aura glow
-    const glowSize = egg.radiusY * (1.55 + Math.sin(time * 2.8) * 0.08 + (state.hatch / 100) * 0.25);
-    const aura = ctx.createRadialGradient(0, 0, egg.radiusX * 0.3, 0, 0, glowSize);
+    const rx = egg.radiusX;
+    const ry = egg.radiusY;
+
+    // Grounded soft shadow on nest
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = "#0b0714";
+    ctx.beginPath();
+    ctx.ellipse(0, ry * 0.78 - hoverY * 0.5, rx * 0.85, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Multi-layered pulsing elemental aura
+    const glowSize = ry * (1.75 + heartbeat * 0.25 + hatchRatio * 0.35);
+    const aura = ctx.createRadialGradient(0, -ry * 0.05, rx * 0.2, 0, -ry * 0.05, glowSize);
     aura.addColorStop(0, el.glow);
+    aura.addColorStop(0.45, el.glow.replace(/0\.\d+\)/, "0.18)"));
     aura.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(0, 0, glowSize, 0, Math.PI * 2);
+    ctx.arc(0, -ry * 0.05, glowSize, 0, Math.PI * 2);
     ctx.fill();
 
-    // Egg silhouette
-    const rx = egg.radiusX;
-    const ry = egg.radiusY;
+    // Subtle rotating arcane halo behind the egg
+    ctx.save();
+    ctx.translate(0, -ry * 0.06);
+    ctx.rotate(time * 0.35);
+    ctx.strokeStyle = el.crack;
+    ctx.globalAlpha = 0.2 + heartbeat * 0.16 + hatchRatio * 0.2;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([14, 12, 4, 12]);
     ctx.beginPath();
-    ctx.moveTo(0, -ry);
-    ctx.bezierCurveTo(rx * 0.9, -ry * 0.95, rx * 1.15, ry * 0.2, rx * 0.88, ry * 0.72);
-    ctx.bezierCurveTo(rx * 0.65, ry * 1.04, -rx * 0.65, ry * 1.04, -rx * 0.88, ry * 0.72);
-    ctx.bezierCurveTo(-rx * 1.15, ry * 0.2, -rx * 0.9, -ry * 0.95, 0, -ry);
-    ctx.closePath();
+    ctx.arc(0, 0, ry * 1.16, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
 
-    const shellGrad = ctx.createRadialGradient(-rx * 0.32, -ry * 0.38, rx * 0.1, 0, 0, ry * 1.15);
+    // Back orbiting elemental motes
+    for (let i = 0; i < 4; i++) {
+      const a = time * (1.1 + i * 0.15) + i * (Math.PI / 2);
+      if (Math.sin(a) < 0) {
+        const mx = Math.cos(a) * (rx * 1.48);
+        const my = Math.sin(a) * 26 - 8;
+        ctx.fillStyle = el.spark;
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.arc(mx, my, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // Egg silhouette path
+    const traceEgg = () => {
+      ctx.beginPath();
+      ctx.moveTo(0, -ry);
+      ctx.bezierCurveTo(rx * 0.92, -ry * 0.96, rx * 1.16, ry * 0.18, rx * 0.9, ry * 0.72);
+      ctx.bezierCurveTo(rx * 0.65, ry * 1.04, -rx * 0.65, ry * 1.04, -rx * 0.9, ry * 0.72);
+      ctx.bezierCurveTo(-rx * 1.16, ry * 0.18, -rx * 0.92, -ry * 0.96, 0, -ry);
+      ctx.closePath();
+    };
+
+    // Outer rim bloom stroke
+    ctx.save();
+    traceEgg();
+    ctx.shadowColor = el.spark;
+    ctx.shadowBlur = 18 + heartbeat * 14;
+    const shellGrad = ctx.createRadialGradient(-rx * 0.34, -ry * 0.4, rx * 0.08, 0, ry * 0.1, ry * 1.2);
     shellGrad.addColorStop(0, el.shellLight);
-    shellGrad.addColorStop(0.5, el.shellMid);
-    shellGrad.addColorStop(1, el.shellDark);
+    shellGrad.addColorStop(0.45, el.shellMid);
+    shellGrad.addColorStop(0.88, el.shellDark);
+    shellGrad.addColorStop(1, "#12091c");
     ctx.fillStyle = shellGrad;
     ctx.fill();
+    ctx.restore();
 
-    // Clip to egg for scales and cracks
+    // Clip to egg for detailed sprite layers
     ctx.save();
+    traceEgg();
     ctx.clip();
 
-    // Subtle dragon scale arcs
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
-    ctx.lineWidth = 2;
-    for (let row = -2; row <= 3; row++) {
-      for (let col = -3; col <= 3; col++) {
+    // Inner heartbeat core glow
+    const coreGlow = ctx.createRadialGradient(0, ry * 0.1, 4, 0, ry * 0.1, rx * 0.95);
+    coreGlow.addColorStop(0, el.crack);
+    coreGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.globalAlpha = 0.08 + heartbeat * 0.24 + hatchRatio * 0.18;
+    ctx.fillStyle = coreGlow;
+    ctx.fillRect(-rx * 1.4, -ry * 1.2, rx * 2.8, ry * 2.4);
+    ctx.globalAlpha = 1;
+
+    // Overlapping ornate dragon scales
+    for (let row = -4; row <= 4; row++) {
+      for (let col = -4; col <= 4; col++) {
         const sx = col * 24 + (row % 2 === 0 ? 0 : 12);
-        const sy = row * 24;
+        const sy = row * 20;
+        ctx.fillStyle = row % 2 === 0 ? "rgba(255, 255, 255, 0.06)" : "rgba(0, 0, 0, 0.09)";
         ctx.beginPath();
-        ctx.arc(sx, sy, 12, 0.2, Math.PI - 0.2);
+        ctx.arc(sx, sy, 13, 0, Math.PI);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.24)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 12.5, 0.18, Math.PI - 0.18);
         ctx.stroke();
       }
     }
 
-    // Gloss highlight
-    ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
+    // Subtle decorative rune band around the equator
+    ctx.strokeStyle = el.crack;
+    ctx.globalAlpha = 0.28 + heartbeat * 0.2;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(-rx * 0.3, -ry * 0.36, rx * 0.22, ry * 0.34, 0.32, 0, Math.PI * 2);
+    ctx.ellipse(0, ry * 0.12, rx * 1.05, 16, 0, 0, Math.PI);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // Sweeping specular shimmer band
+    const shimmerX = ((time * 0.42) % 2.4 - 1.2) * rx * 1.5;
+    const shimGrad = ctx.createLinearGradient(shimmerX - 24, -ry, shimmerX + 24, ry);
+    shimGrad.addColorStop(0, "rgba(255,255,255,0)");
+    shimGrad.addColorStop(0.5, "rgba(255,255,255,0.22)");
+    shimGrad.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = shimGrad;
+    ctx.fillRect(-rx * 1.4, -ry * 1.2, rx * 2.8, ry * 2.4);
+
+    // Curved gloss highlight
+    ctx.fillStyle = "rgba(255, 255, 255, 0.34)";
+    ctx.beginPath();
+    ctx.ellipse(-rx * 0.32, -ry * 0.38, rx * 0.2, ry * 0.34, 0.34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+    ctx.beginPath();
+    ctx.ellipse(-rx * 0.38, -ry * 0.56, rx * 0.08, ry * 0.11, 0.35, 0, Math.PI * 2);
     ctx.fill();
 
-    // Progressive glowing cracks
+    // Progressive glowing cracks with bloom
     if (state.hatch >= 30 || mode === "hatching") {
       ctx.strokeStyle = el.crack;
-      ctx.shadowColor = el.crack;
-      ctx.shadowBlur = 12;
-      ctx.lineWidth = 3;
+      ctx.shadowColor = el.spark;
+      ctx.shadowBlur = 16;
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
       ctx.beginPath();
-      ctx.moveTo(-18, -28);
+      ctx.moveTo(-20, -30);
       ctx.lineTo(-4, -10);
-      ctx.lineTo(-14, 12);
+      ctx.lineTo(-14, 14);
       ctx.stroke();
     }
     if (state.hatch >= 62 || mode === "hatching") {
       ctx.beginPath();
       ctx.moveTo(-4, -10);
-      ctx.lineTo(18, -22);
-      ctx.lineTo(28, -2);
+      ctx.lineTo(18, -24);
+      ctx.lineTo(30, -2);
       ctx.stroke();
     }
     if (state.hatch >= 84 || mode === "hatching") {
       ctx.beginPath();
-      ctx.moveTo(-14, 12);
-      ctx.lineTo(8, 22);
-      ctx.lineTo(2, 46);
-      ctx.moveTo(18, -22);
-      ctx.lineTo(6, -54);
+      ctx.moveTo(-14, 14);
+      ctx.lineTo(8, 24);
+      ctx.lineTo(2, 50);
+      ctx.moveTo(18, -24);
+      ctx.lineTo(6, -58);
       ctx.stroke();
     }
 
     ctx.restore();
+
+    // Crisp luminous outer rim highlight
+    traceEgg();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Front orbiting elemental motes
+    for (let i = 0; i < 4; i++) {
+      const a = time * (1.1 + i * 0.15) + i * (Math.PI / 2);
+      if (Math.sin(a) >= 0) {
+        const mx = Math.cos(a) * (rx * 1.48);
+        const my = Math.sin(a) * 26 - 8;
+        ctx.save();
+        ctx.fillStyle = el.spark;
+        ctx.shadowColor = el.spark;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(mx, my, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
     ctx.restore();
   }
 
