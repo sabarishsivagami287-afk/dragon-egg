@@ -171,7 +171,18 @@
   let floatingTexts = [];
   let wisps = [];
   let shards = [];
+  let guardianBolts = [];
   let toastTimer = null;
+
+  const guardian = {
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    facing: 1,
+    attackCooldown: 1.5,
+    flash: 0,
+  };
 
   function resize() {
     width = window.innerWidth;
@@ -270,6 +281,15 @@
     shards = [];
     particles = [];
     floatingTexts = [];
+    guardianBolts = [];
+    const egg = getEggCenter();
+    guardian.x = egg.x - 160;
+    guardian.y = egg.y - 120;
+    guardian.vx = 0;
+    guardian.vy = 0;
+    guardian.facing = 1;
+    guardian.attackCooldown = 1.2;
+    guardian.flash = 0;
     eggNameLabel.textContent = ELEMENTS[selectedElement].name;
     stageLabel.textContent = "Dormant";
     updateHud();
@@ -477,6 +497,79 @@
       }
 
       const egg = getEggCenter();
+
+      // Update Dragon Guardian patrol & wisp interception
+      guardian.attackCooldown = Math.max(0, guardian.attackCooldown - dt);
+      guardian.flash = Math.max(0, guardian.flash - dt * 3);
+
+      let targetX = egg.x + Math.cos(time * 0.8) * 165;
+      let targetY = egg.y - 135 + Math.sin(time * 1.6) * 28;
+      let targetWisp = null;
+      let closestDist = Infinity;
+
+      for (const w of wisps) {
+        const d = Math.hypot(w.x - egg.x, w.y - egg.y);
+        if (d < closestDist) {
+          closestDist = d;
+          targetWisp = w;
+        }
+      }
+
+      if (targetWisp && closestDist < 320) {
+        targetX = targetWisp.x + (targetWisp.x < egg.x ? 75 : -75);
+        targetY = targetWisp.y - 36;
+      }
+
+      const gdx = targetX - guardian.x;
+      const gdy = targetY - guardian.y;
+      guardian.vx += (gdx * 2.8 - guardian.vx) * Math.min(1, dt * 4);
+      guardian.vy += (gdy * 2.8 - guardian.vy) * Math.min(1, dt * 4);
+      guardian.x += guardian.vx * dt;
+      guardian.y += guardian.vy * dt;
+      guardian.facing = targetWisp ? (targetWisp.x >= guardian.x ? 1 : -1) : (guardian.vx >= -5 ? 1 : -1);
+
+      // Fire elemental bolt to intercept closest wisp
+      if (targetWisp && closestDist < 260 && guardian.attackCooldown <= 0) {
+        guardian.attackCooldown = 2.8;
+        guardian.flash = 1.0;
+        const bx = targetWisp.x - guardian.x;
+        const by = targetWisp.y - guardian.y;
+        const bdist = Math.hypot(bx, by) || 1;
+        guardianBolts.push({
+          x: guardian.x + guardian.facing * 24,
+          y: guardian.y - 4,
+          vx: (bx / bdist) * 460,
+          vy: (by / bdist) * 460,
+          life: 1.0,
+          color: ELEMENTS[selectedElement].spark,
+        });
+        playTone(420, 0.14, "sawtooth", 0.04, 680);
+      }
+
+      // Update guardian bolts
+      for (let i = guardianBolts.length - 1; i >= 0; i--) {
+        const b = guardianBolts[i];
+        b.life -= dt;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        let hit = false;
+        for (let j = wisps.length - 1; j >= 0; j--) {
+          const w = wisps[j];
+          if (Math.hypot(b.x - w.x, b.y - w.y) < w.r + 14) {
+            spawnParticles(w.x, w.y, ELEMENTS[selectedElement].spark, 16, 150, 40);
+            spawnFloatingText(w.x, w.y - 14, "Protected! +8 ✨", ELEMENTS[selectedElement].shellLight);
+            state.essence += 8;
+            state.banished += 1;
+            state.hatch = Math.min(100, state.hatch + 1.6);
+            wisps.splice(j, 1);
+            hit = true;
+            playTone(720, 0.12, "triangle", 0.05, 1080);
+            break;
+          }
+        }
+        if (hit || b.life <= 0) guardianBolts.splice(i, 1);
+      }
+
       for (let i = wisps.length - 1; i >= 0; i--) {
         const w = wisps[i];
         w.wobble += dt * 4;
@@ -1241,6 +1334,119 @@
     ctx.restore();
   }
 
+  function drawGuardian() {
+    const el = ELEMENTS[selectedElement];
+    const flap = Math.sin(time * 8.5) * 0.42;
+
+    ctx.save();
+    ctx.translate(guardian.x, guardian.y);
+    ctx.scale(guardian.facing, 1);
+
+    // Subtle guardian aura
+    const aura = ctx.createRadialGradient(0, 0, 6, 0, 0, 56);
+    aura.addColorStop(0, el.glow.replace(/0\.\d+\)/, "0.35)"));
+    aura.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, 56, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Flowing tail
+    ctx.strokeStyle = el.dragonBody;
+    ctx.lineWidth = 7;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-16, 6);
+    ctx.quadraticCurveTo(-40, 12 + Math.sin(time * 6) * 8, -54, 0 + Math.cos(time * 5) * 8);
+    ctx.stroke();
+
+    // Back wing
+    ctx.save();
+    ctx.translate(-4, -4);
+    ctx.rotate(-0.45 - flap * 0.9);
+    ctx.fillStyle = el.dragonWing;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-22, -38, -42, -16);
+    ctx.quadraticCurveTo(-22, -4, 0, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Sleek body
+    ctx.fillStyle = el.dragonBody;
+    ctx.beginPath();
+    ctx.ellipse(0, 4, 22, 12, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Belly highlight
+    ctx.fillStyle = el.dragonBelly;
+    ctx.beginPath();
+    ctx.ellipse(2, 8, 13, 5, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Front wing
+    ctx.save();
+    ctx.translate(2, -2);
+    ctx.rotate(-0.2 + flap);
+    ctx.fillStyle = el.dragonWing;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-18, -44, -46, -24);
+    ctx.quadraticCurveTo(-24, -6, 2, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Neck & head
+    ctx.fillStyle = el.dragonBody;
+    ctx.beginPath();
+    ctx.ellipse(20, -6, 12, 9, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Horns
+    ctx.fillStyle = "#f2dfb5";
+    ctx.beginPath();
+    ctx.moveTo(15, -13);
+    ctx.lineTo(6, -26);
+    ctx.lineTo(20, -14);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing eye
+    ctx.fillStyle = el.eye;
+    ctx.beginPath();
+    ctx.arc(24, -8, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Breath charge flash
+    if (guardian.flash > 0.1) {
+      ctx.fillStyle = el.spark;
+      ctx.globalAlpha = guardian.flash * 0.8;
+      ctx.beginPath();
+      ctx.arc(32, -4, 10 * guardian.flash, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+
+    // Draw elemental bolts
+    for (const b of guardianBolts) {
+      ctx.save();
+      ctx.fillStyle = b.color;
+      ctx.shadowColor = b.color;
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   function drawWisps() {
     for (const w of wisps) {
       const g = ctx.createRadialGradient(w.x, w.y, 4, w.x, w.y, w.r * 1.9);
@@ -1316,6 +1522,9 @@
       drawBabyDragon(egg);
     } else {
       drawEgg(egg);
+    }
+    if (mode === "playing" || mode === "hatching") {
+      drawGuardian();
     }
     drawWisps();
     drawEffects();
