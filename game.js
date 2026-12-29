@@ -549,27 +549,57 @@
   // Rendering
   function drawSkyAndMountains() {
     const sky = ctx.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, "#0b1026");
-    sky.addColorStop(0.52, "#192145");
-    sky.addColorStop(1, "#2a2342");
+    sky.addColorStop(0, "#080b1f");
+    sky.addColorStop(0.32, "#131c42");
+    sky.addColorStop(0.62, "#242856");
+    sky.addColorStop(1, "#33284d");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, width, height);
 
+    // Subtle magical aurora ribbons
+    ctx.save();
+    for (let band = 0; band < 2; band++) {
+      const baseY = height * (0.16 + band * 0.11);
+      const auroraGrad = ctx.createLinearGradient(0, baseY - 45, 0, baseY + 65);
+      if (band === 0) {
+        auroraGrad.addColorStop(0, "rgba(72, 239, 189, 0)");
+        auroraGrad.addColorStop(0.5, "rgba(72, 239, 189, 0.14)");
+        auroraGrad.addColorStop(1, "rgba(116, 152, 255, 0)");
+      } else {
+        auroraGrad.addColorStop(0, "rgba(182, 128, 255, 0)");
+        auroraGrad.addColorStop(0.5, "rgba(182, 128, 255, 0.11)");
+        auroraGrad.addColorStop(1, "rgba(92, 220, 255, 0)");
+      }
+      ctx.fillStyle = auroraGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, baseY + 60);
+      for (let x = 0; x <= width; x += 60) {
+        const wave = Math.sin(x * 0.004 + time * (0.45 + band * 0.18) + band) * 28;
+        ctx.lineTo(x, baseY + wave);
+      }
+      ctx.lineTo(width, baseY + 95);
+      ctx.lineTo(0, baseY + 95);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
     // Moon glow
     const moonX = width * 0.78;
-    const moonY = height * 0.2;
-    const moonGlow = ctx.createRadialGradient(moonX, moonY, 8, moonX, moonY, 150);
-    moonGlow.addColorStop(0, "rgba(255, 244, 214, 0.92)");
-    moonGlow.addColorStop(0.22, "rgba(255, 228, 178, 0.3)");
+    const moonY = height * 0.18;
+    const moonGlow = ctx.createRadialGradient(moonX, moonY, 8, moonX, moonY, 190);
+    moonGlow.addColorStop(0, "rgba(255, 246, 218, 0.95)");
+    moonGlow.addColorStop(0.2, "rgba(255, 228, 178, 0.34)");
+    moonGlow.addColorStop(0.55, "rgba(170, 195, 255, 0.08)");
     moonGlow.addColorStop(1, "rgba(255, 228, 178, 0)");
     ctx.fillStyle = moonGlow;
     ctx.beginPath();
-    ctx.arc(moonX, moonY, 150, 0, Math.PI * 2);
+    ctx.arc(moonX, moonY, 190, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = "#fff5d9";
+    ctx.fillStyle = "#fff6de";
     ctx.beginPath();
-    ctx.arc(moonX, moonY, 34, 0, Math.PI * 2);
+    ctx.arc(moonX, moonY, 36, 0, Math.PI * 2);
     ctx.fill();
 
     // Stars
@@ -581,28 +611,227 @@
       ctx.fill();
     }
 
-    // Distant mountain silhouettes
-    ctx.fillStyle = "#121731";
+    // Far snow-capped mountain range
+    const peaks = [
+      [0, 0.68], [0.1, 0.42], [0.22, 0.56], [0.36, 0.34],
+      [0.5, 0.52], [0.64, 0.31], [0.76, 0.49], [0.89, 0.37], [1, 0.6]
+    ];
+    ctx.fillStyle = "#192147";
     ctx.beginPath();
-    ctx.moveTo(0, height * 0.72);
-    ctx.lineTo(width * 0.14, height * 0.5);
-    ctx.lineTo(width * 0.28, height * 0.63);
-    ctx.lineTo(width * 0.48, height * 0.44);
-    ctx.lineTo(width * 0.68, height * 0.61);
-    ctx.lineTo(width * 0.85, height * 0.47);
-    ctx.lineTo(width, height * 0.66);
-    ctx.lineTo(width, height);
-    ctx.lineTo(0, height);
+    ctx.moveTo(0, height * 0.78);
+    peaks.forEach(([px, py]) => ctx.lineTo(width * px, height * py));
+    ctx.lineTo(width, height * 0.78);
     ctx.closePath();
     ctx.fill();
+
+    // Snow caps & moonlit rims
+    peaks.forEach(([px, py], i) => {
+      if (i % 2 === 1) {
+        const cx = width * px;
+        const cy = height * py;
+        ctx.fillStyle = "rgba(220, 232, 255, 0.22)";
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx - width * 0.04, cy + height * 0.08);
+        ctx.lineTo(cx - width * 0.008, cy + height * 0.06);
+        ctx.lineTo(cx + width * 0.015, cy + height * 0.09);
+        ctx.lineTo(cx + width * 0.042, cy + height * 0.07);
+        ctx.closePath();
+        ctx.fill();
+      }
+    });
+
+    // Valley mist band
+    const mistGrad = ctx.createLinearGradient(0, height * 0.48, 0, height * 0.74);
+    mistGrad.addColorStop(0, "rgba(130, 155, 225, 0)");
+    mistGrad.addColorStop(0.55, "rgba(130, 155, 225, 0.14)");
+    mistGrad.addColorStop(1, "rgba(42, 34, 68, 0)");
+    ctx.fillStyle = mistGrad;
+    ctx.fillRect(0, height * 0.48, width, height * 0.28);
+
+    // Midground cliffs with glowing fantasy caves
+    drawCaveCliff(width * 0.15, height * 0.74, 175, 195, "rgba(86, 232, 255, 0.65)", "#66e8ff");
+    drawCaveCliff(width * 0.85, height * 0.74, 185, 205, "rgba(255, 168, 86, 0.62)", "#ffb35c");
+
+    // Ancient sanctuary ruined arch behind the egg
+    const archX = width * 0.5;
+    const archBaseY = height * 0.73;
+    ctx.save();
+    ctx.fillStyle = "#2b2847";
+    ctx.fillRect(archX - 150, archBaseY - 190, 26, 190);
+    ctx.fillRect(archX + 124, archBaseY - 190, 26, 190);
+    ctx.strokeStyle = "#3a355c";
+    ctx.lineWidth = 22;
+    ctx.beginPath();
+    ctx.arc(archX, archBaseY - 190, 137, Math.PI, 0);
+    ctx.stroke();
+
+    // Glowing carved runes on pillars
+    const runePulse = 0.45 + 0.4 * Math.sin(time * 2.2);
+    ctx.fillStyle = `rgba(148, 228, 255, ${runePulse.toFixed(2)})`;
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.arc(archX - 137, archBaseY - 45 - i * 36, 3.5, 0, Math.PI * 2);
+      ctx.arc(archX + 137, archBaseY - 45 - i * 36, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
 
     // Sanctuary ground
     const groundY = height * 0.72;
     const groundGrad = ctx.createLinearGradient(0, groundY, 0, height);
-    groundGrad.addColorStop(0, "#24223d");
-    groundGrad.addColorStop(1, "#121122");
+    groundGrad.addColorStop(0, "#23213f");
+    groundGrad.addColorStop(0.45, "#191830");
+    groundGrad.addColorStop(1, "#0e0e1e");
     ctx.fillStyle = groundGrad;
     ctx.fillRect(0, groundY, width, height - groundY);
+
+    // Subtle mossy grass ridge
+    ctx.fillStyle = "#213245";
+    ctx.beginPath();
+    ctx.moveTo(0, groundY + 10);
+    for (let x = 0; x <= width; x += 80) {
+      ctx.quadraticCurveTo(x + 40, groundY - 8 + Math.sin(x * 0.05) * 6, x + 80, groundY + 10);
+    }
+    ctx.lineTo(width, groundY + 26);
+    ctx.lineTo(0, groundY + 26);
+    ctx.closePath();
+    ctx.fill();
+
+    // Floating magical crystals near the cliffs
+    drawFloatingCrystal(width * 0.27, height * 0.48 + Math.sin(time * 1.9) * 8, 12, "#6ee7ff");
+    drawFloatingCrystal(width * 0.73, height * 0.45 + Math.cos(time * 1.7) * 9, 13, "#d2a2ff");
+    drawFloatingCrystal(width * 0.35, height * 0.37 + Math.sin(time * 2.3 + 1) * 6, 8, "#ffd27a");
+
+    // Foreground framing fantasy trees (left & right)
+    drawFantasyTree(width * 0.05, groundY + 24, 1.08, "#163547", "#59e8d2");
+    drawFantasyTree(width * 0.12, groundY + 16, 0.78, "#1b2e47", "#7cc6ff");
+    drawFantasyTree(width * 0.88, groundY + 18, 0.82, "#24264a", "#c79bff");
+    drawFantasyTree(width * 0.95, groundY + 26, 1.12, "#193042", "#ffb86b");
+  }
+
+  function drawCaveCliff(cx, baseY, w, h, glowColor, coreColor) {
+    ctx.save();
+    // Cliff rock silhouette
+    ctx.fillStyle = "#1a1a35";
+    ctx.beginPath();
+    ctx.moveTo(cx - w, baseY);
+    ctx.lineTo(cx - w * 0.65, baseY - h * 0.72);
+    ctx.lineTo(cx - w * 0.18, baseY - h);
+    ctx.lineTo(cx + w * 0.42, baseY - h * 0.84);
+    ctx.lineTo(cx + w, baseY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Highlighted rock facet
+    ctx.fillStyle = "rgba(115, 132, 196, 0.12)";
+    ctx.beginPath();
+    ctx.moveTo(cx - w * 0.18, baseY - h);
+    ctx.lineTo(cx + w * 0.1, baseY - h * 0.45);
+    ctx.lineTo(cx + w * 0.42, baseY - h * 0.84);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing cave mouth
+    const caveW = w * 0.34;
+    const caveH = h * 0.36;
+    const caveGlow = ctx.createRadialGradient(cx, baseY - caveH * 0.4, 4, cx, baseY - caveH * 0.4, caveW * 1.65);
+    caveGlow.addColorStop(0, glowColor);
+    caveGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = caveGlow;
+    ctx.beginPath();
+    ctx.arc(cx, baseY - caveH * 0.4, caveW * 1.65, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#0b0b18";
+    ctx.beginPath();
+    ctx.moveTo(cx - caveW, baseY);
+    ctx.quadraticCurveTo(cx - caveW, baseY - caveH, cx, baseY - caveH * 1.1);
+    ctx.quadraticCurveTo(cx + caveW, baseY - caveH, cx + caveW, baseY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tiny crystal clusters glowing inside cave
+    const pulse = 0.65 + 0.35 * Math.sin(time * 2.8 + cx * 0.01);
+    ctx.globalAlpha = pulse;
+    ctx.fillStyle = coreColor;
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, baseY - 2);
+    ctx.lineTo(cx - 4, baseY - 24);
+    ctx.lineTo(cx + 2, baseY - 2);
+    ctx.moveTo(cx + 4, baseY - 2);
+    ctx.lineTo(cx + 12, baseY - 18);
+    ctx.lineTo(cx + 18, baseY - 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawFantasyTree(x, baseY, scale, foliageColor, glowDotColor) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.scale(scale, scale);
+    const sway = Math.sin(time * 1.2 + x * 0.02) * 4;
+
+    // Trunk
+    ctx.fillStyle = "#2b2030";
+    ctx.beginPath();
+    ctx.moveTo(-10, 0);
+    ctx.lineTo(-5, -90);
+    ctx.lineTo(5, -90);
+    ctx.lineTo(10, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Layered pine/fantasy canopy
+    ctx.fillStyle = foliageColor;
+    for (let i = 0; i < 3; i++) {
+      const tierY = -58 - i * 44;
+      const tierW = 54 - i * 11;
+      const tierH = 66 - i * 6;
+      ctx.beginPath();
+      ctx.moveTo(sway * (i * 0.5 + 0.4), tierY - tierH);
+      ctx.lineTo(-tierW + sway * 0.2, tierY);
+      ctx.lineTo(tierW + sway * 0.2, tierY);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Glowing magical blossoms/orbs on the tree
+    ctx.fillStyle = glowDotColor;
+    const spots = [[-18, -74], [14, -68], [-8, -112], [12, -102], [2, -142]];
+    spots.forEach(([sx, sy], i) => {
+      const a = 0.5 + 0.5 * Math.sin(time * 2.5 + i + x * 0.01);
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.arc(sx + sway * 0.4, sy, 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  function drawFloatingCrystal(x, y, size, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.sin(time * 1.3 + x) * 0.12);
+    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, size * 2.6);
+    glow.addColorStop(0, color);
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, size * 2.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, -size * 1.4);
+    ctx.lineTo(size * 0.75, 0);
+    ctx.lineTo(0, size * 1.4);
+    ctx.lineTo(-size * 0.75, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   }
 
   function drawAltarAndBraziers(egg) {
