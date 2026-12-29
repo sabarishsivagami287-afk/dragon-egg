@@ -6,6 +6,8 @@
   const hudTop = document.getElementById("hudTop");
   const hudBottom = document.getElementById("hudBottom");
   const stageBanner = document.getElementById("stageBanner");
+  const objectivePill = document.getElementById("objectivePill");
+  const objectiveText = document.getElementById("objectiveText");
   const eggNameLabel = document.getElementById("eggNameLabel");
   const stageLabel = document.getElementById("stageLabel");
   const warmthBar = document.getElementById("warmthBar");
@@ -162,6 +164,9 @@
     cooldownWarm: 0,
     cooldownSing: 0,
     cooldownPolish: 0,
+    level1Step: 1, // 1 = charge barriers, 2 = banish 3 wisps, 3 = done
+    barriersCharged: 0,
+    level1WispsDefeated: 0,
   };
 
   // Ambient stars, fireflies, particles, wisps, shell shards
@@ -231,8 +236,8 @@
       { type: "rock", x: egg.x + 170, y: gy + 42, r: 22 },
 
       // Protective runed stone barriers flanking the nest
-      { type: "barrier", x: egg.x - 195, y: gy - 54, r: 24, w: 30, h: 72 },
-      { type: "barrier", x: egg.x + 195, y: gy - 54, r: 24, w: 30, h: 72 },
+      { type: "barrier", x: egg.x - 195, y: gy - 54, r: 24, w: 30, h: 72, charged: false },
+      { type: "barrier", x: egg.x + 195, y: gy - 54, r: 24, w: 30, h: 72, charged: false },
 
       // Outer sanctuary mini-trees framing the egg
       { type: "tree", x: egg.x - 285, y: gy + 6, r: 28 },
@@ -303,12 +308,16 @@
     state.cooldownWarm = 0;
     state.cooldownSing = 0;
     state.cooldownPolish = 0;
+    state.level1Step = 1;
+    state.barriersCharged = 0;
+    state.level1WispsDefeated = 0;
     elapsedPlayTime = 0;
     wisps = [];
     shards = [];
     particles = [];
     floatingTexts = [];
     guardianBolts = [];
+    buildObstacles();
     const egg = getEggCenter();
     guardian.x = egg.x - 160;
     guardian.y = egg.y - 120;
@@ -338,6 +347,14 @@
     btnWarm.classList.toggle("cooldown", state.cooldownWarm > 0);
     btnSing.classList.toggle("cooldown", state.cooldownSing > 0);
     btnPolish.classList.toggle("cooldown", state.cooldownPolish > 0);
+
+    if (state.level1Step === 1) {
+      objectiveText.textContent = `Step 1/2: Fly near both stone barriers (${state.barriersCharged}/2)`;
+    } else if (state.level1Step === 2) {
+      objectiveText.textContent = `Step 2/2: Banish 3 frost wisps (${state.level1WispsDefeated}/3)`;
+    } else {
+      objectiveText.textContent = "Level 1 Complete! Sanctuary Shield Active";
+    }
   }
 
   // Player actions
@@ -574,12 +591,23 @@
       guardian.x = Math.max(48, Math.min(width - 48, guardian.x + guardian.vx * dt));
       guardian.y = Math.max(96, Math.min(height * 0.72, guardian.y + guardian.vy * dt));
 
-      // Keep Dragon Guardian smoothly colliding around static obstacles
+      // Keep Dragon Guardian smoothly colliding around static obstacles & charging barriers
       for (const ob of obstacles) {
         const dx = guardian.x - ob.x;
         const dy = guardian.y - ob.y;
         const minDist = ob.r + 22;
         const dist = Math.hypot(dx, dy) || 0.001;
+        if (ob.type === "barrier" && !ob.charged && state.level1Step === 1 && dist < ob.r + 62) {
+          ob.charged = true;
+          state.barriersCharged += 1;
+          spawnParticles(ob.x, ob.y, "#8ce8ff", 16, 130, -20);
+          spawnFloatingText(ob.x, ob.y - 44, "Barrier Charged!", "#8ce8ff");
+          playChime();
+          if (state.barriersCharged >= 2) {
+            state.level1Step = 2;
+            showToast("Step 2/2: Banish 3 frost wisps to complete Level 1!");
+          }
+        }
         if (dist < minDist) {
           guardian.x = ob.x + (dx / dist) * minDist;
           guardian.y = ob.y + (dy / dist) * minDist;
@@ -606,6 +634,16 @@
             state.essence += 8;
             state.banished += 1;
             state.hatch = Math.min(100, state.hatch + 1.6);
+            if (state.level1Step === 2) {
+              state.level1WispsDefeated += 1;
+              if (state.level1WispsDefeated >= 3) {
+                state.level1Step = 3;
+                state.essence += 35;
+                state.hatch = Math.min(100, state.hatch + 15);
+                showToast("Level 1 Complete! +35 Essence & +15% Hatch!");
+                playHatchFanfare();
+              }
+            }
             wisps.splice(j, 1);
             hit = true;
             playTone(720, 0.12, "triangle", 0.05, 1080);
@@ -1095,16 +1133,25 @@
         ctx.roundRect(ob.x - bw * 0.62, ob.y - bh / 2 - 8, bw * 1.24, 14, 5);
         ctx.fill();
 
-        // Glowing carved rune line
+        // Glowing carved rune line (brighter gold/cyan when charged)
         const pulse = 0.55 + 0.4 * Math.sin(time * 2.6 + ob.x * 0.02);
-        ctx.strokeStyle = `rgba(148, 228, 255, ${pulse.toFixed(2)})`;
-        ctx.lineWidth = 2.5;
-        ctx.shadowColor = "#7adfff";
-        ctx.shadowBlur = 10;
+        ctx.strokeStyle = ob.charged
+          ? "#fff09c"
+          : `rgba(148, 228, 255, ${pulse.toFixed(2)})`;
+        ctx.lineWidth = ob.charged ? 4 : 2.5;
+        ctx.shadowColor = ob.charged ? "#ffd466" : "#7adfff";
+        ctx.shadowBlur = ob.charged ? 18 : 10;
         ctx.beginPath();
         ctx.moveTo(ob.x, ob.y - bh * 0.28);
         ctx.lineTo(ob.x, ob.y + bh * 0.26);
         ctx.stroke();
+
+        if (ob.charged) {
+          ctx.beginPath();
+          ctx.arc(ob.x, ob.y - bh * 0.48, 8 + Math.sin(time * 5) * 2, 0, Math.PI * 2);
+          ctx.fillStyle = "#fff4bd";
+          ctx.fill();
+        }
       } else if (ob.type === "tree") {
         drawFantasyTree(ob.x, ob.y + 18, 0.62, "#193a4d", "#6ef2d6");
       }
@@ -1663,6 +1710,16 @@
         state.essence += 12;
         state.banished += 1;
         state.hatch = Math.min(100, state.hatch + 2.5);
+        if (state.level1Step === 2) {
+          state.level1WispsDefeated += 1;
+          if (state.level1WispsDefeated >= 3) {
+            state.level1Step = 3;
+            state.essence += 35;
+            state.hatch = Math.min(100, state.hatch + 15);
+            showToast("Level 1 Complete! +35 Essence & +15% Hatch!");
+            playHatchFanfare();
+          }
+        }
         spawnParticles(w.x, w.y, "#74c0fc", 16, 160, 40);
         spawnFloatingText(w.x, w.y - 12, "Banished! +12 ✨", "#9bd1ff");
         playTone(760, 0.14, "sine", 0.06, 1180);
@@ -1757,7 +1814,8 @@
     hudTop.classList.remove("hidden");
     hudBottom.classList.remove("hidden");
     stageBanner.classList.remove("hidden");
-    showToast("Keep the egg warm and watch for frost wisps!");
+    objectivePill.classList.remove("hidden");
+    showToast("Level 1: Fly near both stone barriers to charge them!");
   });
 
   petDragonBtn.addEventListener("click", () => {
@@ -1770,6 +1828,7 @@
     hudTop.classList.add("hidden");
     hudBottom.classList.add("hidden");
     stageBanner.classList.add("hidden");
+    objectivePill.classList.add("hidden");
     mode = "title";
     titleOverlay.classList.remove("hidden");
   });
